@@ -1,0 +1,50 @@
+name: Release
+
+# A tag vX.Y.Z builds the Linux package and publishes it with its section of CHANGELOG.md as notes. Nothing of the game
+# is in it: tools/package.py stops if something is. The package is tried before the tag, with the player's whole
+# setup: tools/release.sh.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build-release/deps
+            build-release/downloads
+          key: deps-${{ hashFiles('packaging/build.sh', 'tools/package.py') }}
+          restore-keys: deps-
+      - name: Notes from the changelog
+        shell: bash
+        run: |
+          mkdir -p build-release
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > build-release/notes.md
+          grep -q '[^[:space:]]' build-release/notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+      - run: packaging/build.sh "${GITHUB_REF_NAME#v}"
+        shell: bash
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: build-release/dist/layton-recomp-*.*
+      - uses: softprops/action-gh-release@v3
+        with:
+          body_path: build-release/notes.md
+          fail_on_unmatched_files: true
+          files: |
+            build-release/dist/*.tar.xz
+            build-release/dist/*.AppImage

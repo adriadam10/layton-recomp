@@ -1,0 +1,104 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Professor Layton vs. Phoenix Wright Recompiled",
+  "repo": "adriadam10/layton-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your decrypted copy of the European release, CTR-P-AVSZ (.3ds, .cci, .cxi or .cia)",
+      "formats": [{ "type": "file", "extensions": ["3ds", "cci", "cxi", "cia"] }],
+      "check": { "ids": ["0004000000100600"] }
+    }
+  ],
+  "start": {
+    "program": ["layton-recomp-x86_64.AppImage", "AppRun"],
+    "args": ["--data", "{data}"]
+  },
+  "prepare": {
+    "program": ["layton-recomp-x86_64.AppImage", "AppRun"],
+    "args": ["--prepare", "--game={input:game}", "--data", "{data}"],
+    "label": "Build the game from your copy",
+    "done": ["{data}/ready", "{data}/layton.so", "{data}/game/romfs.bin"],
+    "keeps_copy": true
+  },
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{data}/user/0004000000100600/settings.ini" }] }
+  ],
+  "saves": [
+    "{data}/user/0004000000100600/savedata",
+    "{data}/user/0004000000100600/extdata",
+    "{data}/user/0004000000100600/settings.ini"
+  ],
+  "folders": {
+    "game": [{ "path": "{data}/game" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "settings": [
+    {
+      "id": "language",
+      "label": "Language",
+      "help": "The game's texts and voices.",
+      "choices": [
+        { "label": "System's", "set": { "language": "0" } },
+        { "label": "English", "set": { "language": "1" } },
+        { "label": "Français", "set": { "language": "2" } },
+        { "label": "Deutsch", "set": { "language": "3" } },
+        { "label": "Italiano", "set": { "language": "4" } },
+        { "label": "Español", "set": { "language": "5" } }
+      ],
+      "defaults": { "language": "0" }
+    },
+    {
+      "id": "layout",
+      "label": "Screens",
+      "help": "How the two screens share the window. Tab swaps them while playing.",
+      "group": "Picture",
+      "choices": [
+        { "label": "Stacked", "set": { "layout": "0" } },
+        { "label": "Side by side", "set": { "layout": "2" } },
+        { "label": "Large top, small bottom", "set": { "layout": "3" } },
+        { "label": "Top screen only", "set": { "layout": "1" } },
+        { "label": "Bottom screen only", "set": { "layout": "4" } },
+        { "label": "Stacked, bottom first", "set": { "layout": "5" } }
+      ],
+      "defaults": { "layout": "0" }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Full screen",
+      "group": "Picture",
+      "choices": [
+        { "label": "Off", "set": { "fullscreen": "0" } },
+        { "label": "On", "set": { "fullscreen": "1" } }
+      ],
+      "defaults": { "fullscreen": "0" }
+    },
+    {
+      "id": "show_fps",
+      "label": "Frame rate counter",
+      "group": "Picture",
+      "choices": [
+        { "label": "Off", "set": { "show_fps": "0" } },
+        { "label": "On", "set": { "show_fps": "1" } }
+      ],
+      "defaults": { "show_fps": "0" }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "slider": { "key": "volume", "min": 0, "max": 100, "step": 10, "format": "%.0f" },
+      "defaults": { "volume": "100" }
+    }
+  ],
+  "system": {
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.3" } },
+    "minimum": {
+      "os": "64-bit Linux from 2022 or newer",
+      "gpu": "A graphics card with Vulkan 1.3",
+      "storage": "4 GB"
+    }
+  },
+  "mods": false
+}

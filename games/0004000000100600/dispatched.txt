@@ -1,0 +1,9 @@
+# The engine's functions the native renderer hooks: their direct calls go through the dispatcher (runtime/gfx/capture.cpp).
+# loading a shader program
+187330
+# drawing
+20b08c
+# repeating, recording and ending a group of draws
+2029a8
+2f4208
+2ee42c

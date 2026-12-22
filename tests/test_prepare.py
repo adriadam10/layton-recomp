@@ -1,0 +1,71 @@
+"""tools/prepare.py refuses a copy that is not the game in words, before it writes anything: RecompLauncher shows them
+to the player. No game needed: the headers are made here."""
+
+import json
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TITLE = 0x0004000000100600
+
+
+def cci(title: int, flags: int = 4) -> bytes:
+    """A .3ds with one partition: its NCSD header and the partition's NCCH header."""
+    head = bytearray(0x4000)
+    head[0x100:0x104] = b"NCSD"
+    struct.pack_into("<I", head, 0x120, 0x4000 // 0x200)
+    part = bytearray(0x200)
+    part[0x100:0x104] = b"NCCH"
+    struct.pack_into("<Q", part, 0x118, title)
+    part[0x18F] = flags
+    return bytes(head + part)
+
+
+class WrongCopy(unittest.TestCase):
+    def prepare(self, content: bytes | None) -> tuple[int, str, Path]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = Path(tmp.name)
+        cmd = [sys.executable, ROOT / "tools/prepare.py", "--data", d / "data"]
+        if content is not None:
+            (d / "copy.3ds").write_bytes(content)
+            cmd.append(f"--game={d / 'copy.3ds'}")
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout, d / "data"
+
+    def refused(self, content: bytes | None, words: str) -> None:
+        code, out, data = self.prepare(content)
+        self.assertEqual(code, 1, out)
+        self.assertTrue(out.startswith("wrong-input game "), out)
+        self.assertIn(words, out)
+        self.assertFalse((data / "ready").exists())
+
+    def test_not_a_game(self):
+        self.refused(b"hello" * 200, "not a 3DS game file")
+
+    def test_another_title(self):
+        self.refused(cci(0x0004000000030100), "0004000000030100")
+
+    def test_encrypted(self):
+        self.refused(cci(TITLE, flags=0), "encrypted")
+
+    def test_no_copy_at_all(self):
+        self.refused(None, "Choose your copy")
+
+
+class Manifest(unittest.TestCase):
+    def test_same_title_and_paths(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import prepare
+
+        m = json.loads((ROOT / "packaging/recomplauncher.json").read_text())
+        self.assertEqual(m["inputs"][0]["check"]["ids"], [prepare.TITLE])
+        self.assertTrue(all(prepare.TITLE in p for p in m["saves"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

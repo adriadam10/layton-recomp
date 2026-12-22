@@ -1,0 +1,50 @@
+name: CI
+
+# The whole package is built on every change, as a release builds it (packaging/build.sh), and its setup is run as far
+# as it goes without a game: a wrong copy has to be refused in words.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uvx ruff check --select E9,F tools tests
+      - run: uvx check-jsonschema --schemafile https://recomplauncher.com/schema/recomplauncher.json packaging/recomplauncher.json
+      - run: python3 -m unittest discover -s tests -v
+      - name: The ARM translation against Unicorn
+        run: uv run --with unicorn python -m tools.test_cpu 300 1
+
+  linux:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build-release/deps
+            build-release/downloads
+          key: deps-${{ hashFiles('packaging/build.sh', 'tools/package.py') }}
+          restore-keys: deps-
+      - run: packaging/build.sh 0.0.0
+        shell: bash
+      - name: The unpacked package refuses a file that is not the game
+        shell: bash
+        run: |
+          app=$PWD/build-release/dist/layton-recomp-0.0.0-linux-x86_64
+          cd /tmp
+          "$app/AppRun" --prepare --game=/etc/hostname --data /tmp/data | tee out.txt || true
+          grep '^wrong-input game ' out.txt

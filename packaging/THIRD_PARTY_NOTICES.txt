@@ -1,0 +1,13 @@
+layton-recomp is under the EUPL-1.2 (LICENSE). Its package also carries, each under its own licence:
+
+  nathsou/3dsrecomp      EUPL-1.2     the base of the runtime and the recompiler
+  picanative             MIT          the meaning of the vertex shader instructions (tools/shaders.py)
+  SDL 3                  zlib         in the program
+  shaderc, glslang, SPIRV-Tools, SPIRV-Headers   Apache-2.0, BSD-3-Clause, MIT   in the program
+  VulkanMemoryAllocator  MIT          in the program
+  xxHash                 BSD-2-Clause in the program
+  GCC's libstdc++ and libgcc   GPL-3.0 with the GCC Runtime Library Exception   in the program
+  CPython (python-build-standalone)   PSF-2.0; the licences of its parts in setup/python
+  zig                    MIT          setup/zig/LICENSE; LLVM (Apache-2.0 with exceptions) and glibc's stubs in it
+
+Nothing of the game is here: every player builds it from their own copy.

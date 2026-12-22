@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Build the game on the player's PC from their own copy: extract it, translate its code to C, its vertex programs to
+SPIR-V, and compile both into layton.so. Nothing of the game is in the package, so this runs once before playing.
+
+Why a script and not steps in a README: RecompLauncher runs it ("prepare" in recomplauncher.json) and reads its lines:
+`progress <0-1> <text>`, and `wrong-input game <why>` for a copy that is not the right one. The package carries the
+Python that runs it and zig as the C compiler (tools/package.py), so the player installs nothing.
+
+Usage: layton-recomp --prepare [--game=FILE] [--data DIR]
+       python3 tools/prepare.py --program build/layton-recomp --cc clang --game=FILE --data DIR   (from a source tree)
+FILE is a decrypted .3ds, .cci, .cxi or .cia; without it, the game kept in DIR/game by an earlier run is built again.
+DIR: see app_data_dir() in runtime/platform_posix.cpp. It leaves game/, layton.so, build.json, ready (written last) and
+logs/setup.log."""
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]  # the repository, or setup/src in a package
+TITLE = "0004000000100600"
+NEEDED = "It has to be the European Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decrypted."
+FLAGS = ["-O2", "-w", "-fPIC", "-ffp-contract=off", "-fno-strict-aliasing", "-std=gnu11"]
+GLIBC = "2.31"  # what layton.so asks of the system: no more than the program does
+JOB_MIB = 700  # memory a compile job may take (measured: the peak of the largest file)
+
+
+class Failed(Exception):
+    """A step that did not work, said in words for the player."""
+
+
+class WrongInput(Failed):
+    pass
+
+
+def say(done: float, text: str) -> None:
+    print(f"progress {done:.3f} {text}", flush=True)
+
+
+def data_dir() -> Path:
+    if d := os.environ.get("RECOMPLAUNCHER_DATA"):
+        return Path(d)
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "layton-recomp"
+
+
+def header(game: Path) -> bytes:
+    """The NCCH header of a copy: says which title it is and whether it is encrypted."""
+    try:
+        with open(game, "rb") as f:
+            head = f.read(0x200)
+            if head[:4] == b"\x20\x20\x00\x00":  # .cia: extract.py reads its parts
+                return b""
+            if head[0x100:0x104] == b"NCSD":
+                f.seek(int.from_bytes(head[0x120:0x124], "little") * 0x200)
+                head = f.read(0x200)
+    except OSError as e:
+        raise WrongInput(f"The file cannot be read: {e.strerror}.") from e
+    if head[0x100:0x104] != b"NCCH":
+        raise WrongInput(f"This is not a 3DS game file. {NEEDED}")
+    title = f"{int.from_bytes(head[0x118:0x120], 'little'):016x}"
+    if title != TITLE:
+        raise WrongInput(f"This is another game or another region (title {title}). {NEEDED}")
+    if not head[0x18F] & 4:
+        raise WrongInput(f"This copy is encrypted. {NEEDED}")
+    return head
+
+
+def sources_id() -> str:
+    """What the build depends on besides the copy: a package with the same sources need not build again."""
+    h = hashlib.sha256(" ".join(FLAGS).encode())
+    for d in ("tools", "games", "runtime"):
+        for p in sorted((ROOT / d).rglob("*")):
+            if p.suffix in (".py", ".txt", ".h") and "test" not in p.name:
+                h.update(str(p.relative_to(ROOT)).encode() + b"\0" + p.read_bytes())
+    return h.hexdigest()
+
+
+def run(cmd: list, log, line=None, env: dict | None = None) -> None:
+    """A step; its output goes to the log, and each line to line()."""
+    print("$", *cmd, file=log, flush=True)
+    p = subprocess.Popen(
+        [str(c) for c in cmd], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env
+    )
+    tail: list[str] = []
+    for text in p.stdout:
+        log.write(text)
+        if line:
+            line(text)
+        tail = [*tail[-7:], text]
+    if p.wait():
+        raise Failed("".join(tail).strip() or f"{cmd[0]} stopped with code {p.returncode}")
+
+
+def jobs() -> int:
+    free = next(int(s.split()[1]) for s in open("/proc/meminfo") if s.startswith("MemAvailable")) // 1024
+    return max(1, min(len(os.sched_getaffinity(0)), free // JOB_MIB))
+
+
+def compile_code(cc: list[str], gen: Path, out: Path, log, env: dict) -> None:
+    files = sorted(gen.glob("*.c"), key=lambda p: -p.stat().st_size)  # the largest first, so none is left for the end
+    total, done = sum(p.stat().st_size for p in files), 0
+    include = ["-I", ROOT / "runtime", "-I", gen]
+
+    def one(src: Path) -> tuple[Path, subprocess.CompletedProcess]:
+        cmd = [*cc, *FLAGS, *include, "-c", src, "-o", src.with_suffix(".o")]
+        return src, subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env)
+
+    with ThreadPoolExecutor(jobs()) as pool:
+        for f in as_completed([pool.submit(one, p) for p in files]):
+            src, r = f.result()
+            if r.returncode:
+                pool.shutdown(cancel_futures=True)
+                log.write(r.stderr)
+                why = "there was not enough memory" if r.returncode < 0 else r.stderr.strip()[-600:]
+                raise Failed(f"{src.name} did not compile: {why}")
+            done += src.stat().st_size
+            say(0.3 + 0.68 * done / total, "Compiling the game's code")
+    part = out.with_suffix(".part")
+    link = [*cc, "-shared", "-Wl,-Bsymbolic", "-Wl,-z,undefs", *(p.with_suffix(".o") for p in files), "-o", part]
+    listing = gen / "link.rsp"
+    listing.write_text("\n".join(f'"{x}"' for x in link[len(cc) :]))
+    run([*cc, f"@{listing}"], log, env=env)
+    part.replace(out)
+
+
+def build(args: argparse.Namespace, log) -> None:
+    data, game = args.data, args.data / "game"
+    head = header(args.game) if args.game else None
+    if head is None and not (game / "info.json").exists():
+        raise WrongInput(f"Choose your copy of the game. {NEEDED}")
+    want = {"sources": sources_id()}
+    made = data / "build.json"
+    old = json.loads(made.read_text()) if made.exists() and (data / "ready").exists() else {}
+    want["copy"] = hashlib.sha256(head).hexdigest() if head else old.get("copy", "")
+    if old == want and (data / "layton.so").exists() and (game / "romfs.bin").exists():
+        say(1, "Already built")
+        return
+    (data / "ready").unlink(missing_ok=True)
+
+    work = data / "cache/build"
+    shutil.rmtree(work, ignore_errors=True)
+    gen = work / "generated"
+    gen.mkdir(parents=True)
+    python = [sys.executable, "-Es"]
+    if args.game:
+        say(0.0, "Copying the game's files")
+        shutil.rmtree(game, ignore_errors=True)
+
+        def copied(text: str) -> None:
+            if text.startswith("romfs "):
+                say(0.1 * float(text.split()[1]), "Copying the game's files")
+
+        run([*python, ROOT / "tools/extract.py", args.game, game, "--no-unpack"], log, copied)
+        if json.loads((game / "info.json").read_text())["program_id"] != TITLE:
+            shutil.rmtree(game)
+            raise WrongInput(f"This is another game or another region. {NEEDED}")
+    say(0.1, "Translating the game's code")
+    lists = ROOT / "games" / TITLE
+    translate = [*python, "-m", "tools.recomp.gen", game, gen]
+    run([*translate, "--extra", lists / "functions.txt", "--dispatched", lists / "dispatched.txt"], log)
+    say(0.28, "Translating the game's shaders")
+    run([*python, ROOT / "tools/shaders.py", game, gen, args.program], log)
+    say(0.3, "Compiling the game's code")
+    env = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": str(work / "zig"), "ZIG_LOCAL_CACHE_DIR": str(work / "zig")}
+    compile_code(args.cc, gen, data / "layton.so", log, env)
+    shutil.rmtree(work)
+    (data / "user" / TITLE).mkdir(parents=True, exist_ok=True)  # RecompLauncher writes settings.ini there before a run
+    made.write_text(json.dumps(want))
+    (data / "ready").touch()
+    say(1, "Ready to play")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--game", type=lambda s: Path(s).absolute())
+    ap.add_argument("--data", type=lambda s: Path(s).absolute(), default=data_dir())
+    ap.add_argument("--program", type=lambda s: Path(s).absolute(), default=ROOT.parents[1] / "usr/bin/layton-recomp")
+    ap.add_argument("--cc", type=str.split, help="the C compiler (default: the package's zig)")
+    args = ap.parse_args()
+    args.cc = args.cc or [str(ROOT.parent / "zig/zig"), "cc", "-target", f"x86_64-linux-gnu.{GLIBC}"]
+    (args.data / "logs").mkdir(parents=True, exist_ok=True)
+    start = time.monotonic()
+    with open(args.data / "logs/setup.log", "w") as log:
+        try:
+            build(args, log)
+        except WrongInput as e:
+            print(f"wrong-input game {e}", flush=True)
+            return 1
+        except (Failed, OSError) as e:
+            print(f"error: {e}", file=log)
+            print(f"The game could not be built.\n{e}\nWhole log: {args.data / 'logs/setup.log'}", flush=True)
+            return 1
+        print(f"done in {time.monotonic() - start:.0f} s", file=log)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

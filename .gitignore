@@ -1,0 +1,45 @@
+# Nothing of the game, or generated from it, is ever committed
+/game
+/extracted/
+/generated/
+*.3ds
+*.cci
+*.cxi
+*.cia
+*.zcci
+*.cro
+*.crs
+*.7z
+*.ips
+
+# Console keys and system files
+boot9.bin
+aes_keys.txt
+seeddb.bin
+*.keys
+
+# Build output
+/build/
+/out/
+target/
+*.o
+*.so
+*.a
+*.dll
+*.exe
+
+# Local
+/scratchpad/
+.env
+.venv/
+__pycache__/
+.ruff_cache/
+.cache/
+compile_commands.json
+
+# Extracted game, saves and run output
+/data/
+/save/
+/shots/
+/build-*/
+missing_functions.txt
