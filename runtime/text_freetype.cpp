@@ -1,9 +1,12 @@
-// Text (text.h) without Core Text: shaped with HarfBuzz and rasterised with FreeType, in the sans-serif font
-// Fontconfig picks (the desktop's), falling back through the fonts it sorts after it for characters that font lacks
-// (Japanese names, symbols). Images match text.mm's: the line's ascent and descent plus a pixel of margin.
+// Text (text.h): shaped with HarfBuzz and rasterised with FreeType, in the sans-serif font Fontconfig picks (the
+// desktop's), falling back through the fonts it sorts after it for characters that font lacks (Japanese names, symbols).
+// Windows has no Fontconfig: there it is the system's own font and a short list of its others. An image is the line's
+// ascent and descent plus a pixel of margin.
 #include "text.h"
 
+#ifndef _WIN32
 #include <fontconfig/fontconfig.h>
+#endif
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_GLYPH_H
@@ -38,9 +41,11 @@ struct Face {
 struct Fonts {
     FT_Library lib = nullptr;
     std::unique_ptr<Face> regular, bold;
+#ifndef _WIN32
     FcFontSet *fallback = nullptr;                    // after the regular one, in Fontconfig's order
-    std::map<int, std::unique_ptr<Face>> fallbacks;   // (opened when a character needs one)
     std::map<int, FcCharSet *> charsets;
+#endif
+    std::map<int, std::unique_ptr<Face>> fallbacks;   // (opened when a character needs one)
 };
 
 std::mutex mx;
@@ -55,6 +60,49 @@ std::unique_ptr<Face> open_face(const char *file, int index) {
     return f;
 }
 
+#ifdef _WIN32
+std::string system_font(const char *file) {
+    const char *windows = getenv("SystemRoot");
+    return std::string(windows ? windows : "C:\\Windows") + "\\Fonts\\" + file;
+}
+
+std::unique_ptr<Face> first_of(std::initializer_list<const char *> files) {
+    for (const char *file : files)
+        if (auto f = open_face(system_font(file).c_str(), 0)) return f;
+    return nullptr;
+}
+
+Fonts *get_fonts() {
+    if (fonts) return fonts->regular ? fonts : nullptr;
+    fonts = new Fonts;
+    if (FT_Init_FreeType(&fonts->lib)) {
+        LOG("text: no FreeType, overlays have no text\n");
+        return nullptr;
+    }
+    fonts->regular = first_of({"segoeui.ttf", "arial.ttf", "tahoma.ttf", "verdana.ttf"});
+    fonts->bold = first_of({"segoeuib.ttf", "arialbd.ttf", "tahomabd.ttf", "verdanab.ttf"});
+    if (!fonts->regular) {
+        LOG("text: none of the system's usual fonts is there, overlays have no text\n");
+        return nullptr;
+    }
+    if (!fonts->bold) fonts->bold = first_of({"segoeui.ttf", "arial.ttf", "tahoma.ttf", "verdana.ttf"});
+    LOG("text: %s %s\n", fonts->regular->ft->family_name, fonts->regular->ft->style_name);
+    return fonts;
+}
+
+// the face that has the character: the line's own, else the first of the others that does
+Face *face_for(Face *own, uint32_t cp) {
+    if (FT_Get_Char_Index(own->ft, cp) || cp < 0x20) return own;
+    static const char *const kOthers[] = {"YuGothR.ttc", "meiryo.ttc", "msgothic.ttc", "seguisym.ttf", "msyh.ttc", "malgun.ttf",
+                                          "arial.ttf"};
+    for (int i = 0; i < (int)std::size(kOthers); i++) {
+        const auto [it, fresh] = fonts->fallbacks.try_emplace(i);
+        if (fresh) it->second = open_face(system_font(kOthers[i]).c_str(), 0);
+        if (it->second && FT_Get_Char_Index(it->second->ft, cp)) return it->second.get();
+    }
+    return own;  // (its "missing" box)
+}
+#else
 std::unique_ptr<Face> match(const char *pattern) {
     FcPattern *p = FcNameParse((const FcChar8 *)pattern);
     FcConfigSubstitute(nullptr, p, FcMatchPattern);
@@ -123,6 +171,7 @@ Face *face_for(Face *own, uint32_t cp) {
     }
     return own;  // (its "missing" box)
 }
+#endif
 
 struct Glyph {
     Face *face;

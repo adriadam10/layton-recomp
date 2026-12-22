@@ -2,9 +2,9 @@
 
 ## 1.0.0
 
-**The first release.** *Professor Layton vs. Phoenix Wright: Ace Attorney* (European 3DS release) as a native Linux
-program. The intro, the prologue and the first puzzle have been played and look right; the rest of the game is still to
-be played through, so expect problems and please report them.
+**The first release.** *Professor Layton vs. Phoenix Wright: Ace Attorney* (European 3DS release) as a native
+program for Windows and Linux. The intro, the prologue and the first puzzle have been played and look right; the rest of
+the game is still to be played through, so expect problems and please report them.
 
 ### Changes
 
@@ -16,4 +16,5 @@ be played through, so expect problems and please report them.
 
 ### Known issues
 
-- Linux only, and only the European release.
+- Only the European release.
+- The Windows build has been tried in Wine, not yet on a Windows PC.

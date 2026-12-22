@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "kernel.h"
+#include "platform.h"
 #include "settings.h"
 
 static std::vector<u8> read_file(const std::string &path) {
@@ -48,9 +49,7 @@ void update_shared_page_time() {
         local = kDetDate + (s64)(kernel::now_ns() / 1000000000ull);
     } else {
         time_t now = time(nullptr) + (time_t)g_settings.clock_offset;  // the menu's Clock page
-        struct tm lt;
-        localtime_r(&now, &lt);
-        local = (s64)now + lt.tm_gmtoff;
+        local = platform::local_seconds(now);
     }
     u64 ms = (u64)(local + 2208988800ll) * 1000ull;
     u32 counter = r32(sp);

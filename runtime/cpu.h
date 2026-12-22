@@ -8,6 +8,17 @@
 extern "C" {
 #endif
 
+// On Windows, what the program gives to the game's code module, and what the module gives to the program
+#ifndef _WIN32
+#define RT_API
+#define GAME_API
+#elif defined(__cplusplus)
+#define RT_API __declspec(dllexport)
+#else
+#define RT_API __declspec(dllimport)
+#define GAME_API __declspec(dllexport)
+#endif
+
 typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
@@ -44,9 +55,9 @@ typedef struct {
     GuestFn fn;
     u32 entry;
 } GuestIC;
-extern GuestIC *rt_ic;
-extern u32 rt_dispatch_gen;
-void rt_dispatch_ic(CPU *c, u32 unused);
+extern RT_API GuestIC *rt_ic;
+extern RT_API u32 rt_dispatch_gen;
+RT_API void rt_dispatch_ic(CPU *c, u32 unused);
 #define IC_HIT(ic, t) __builtin_expect((ic).addr == (t) && (ic).gen == rt_dispatch_gen, 1)
 
 // A C++ class of the game, from its RTTI (tools/recomp/rtti.py): the address its objects' vtable pointer holds
@@ -77,7 +88,7 @@ typedef struct {
     u32 bytes;
 } GuestShader;
 
-extern u8 *g_mem;  // 4 GiB host reservation mirroring the guest address space
+extern RT_API u8 *g_mem;  // 4 GiB host reservation mirroring the guest address space
 #define MEMBASE g_mem
 
 typedef u16 __attribute__((aligned(1), may_alias)) u16_u;
@@ -91,13 +102,24 @@ typedef u64 __attribute__((aligned(1), may_alias)) u64_u;
 #define WR16(a, v) (*(u16_u *)(M + (u32)(a)) = (u16)(v))
 #define WR32(a, v) (*(u32_u *)(M + (u32)(a)) = (u32)(v))
 
-void rt_dispatch(CPU *c, u32 unused);
-void rt_svc(CPU *c, u32 imm);
+RT_API void rt_dispatch(CPU *c, u32 unused);
+RT_API void rt_svc(CPU *c, u32 imm);
 // Set by the host when a thread with a higher priority than the running one became ready (an interrupt woke it):
 // generated code checks it on backward branches and calls rt_preempt, the way the 3DS kernel preempts a busy loop.
-extern volatile u32 rt_preempt_flag;
-void rt_preempt(CPU *c);
-void rt_undefined(CPU *c, u32 addr, u32 word);
+extern RT_API volatile u32 rt_preempt_flag;
+RT_API void rt_preempt(CPU *c);
+RT_API void rt_undefined(CPU *c, u32 addr, u32 word);
+
+#ifndef __cplusplus  // the module's tables, which the program looks up by name (runtime/main.cpp)
+extern GAME_API const GuestEntry guest_entries[];
+extern GAME_API const u32 guest_entry_count;
+extern GAME_API const GuestCro guest_cros[];
+extern GAME_API const u32 guest_cro_count;
+extern GAME_API const GuestClass guest_classes[];
+extern GAME_API const u32 guest_class_count;
+extern GAME_API const GuestShader guest_shaders[];
+extern GAME_API const u32 guest_shader_count;
+#endif
 
 static inline u32 F2U(float f) { u32 u; memcpy(&u, &f, 4); return u; }
 static inline float U2F(u32 u) { float f; memcpy(&f, &u, 4); return f; }

@@ -12,14 +12,14 @@
     }
   ],
   "start": {
-    "program": ["layton-recomp-x86_64.AppImage", "AppRun"],
+    "program": ["layton-recomp-x86_64.AppImage", "AppRun", "layton-recomp.exe"],
     "args": ["--data", "{data}"]
   },
   "prepare": {
-    "program": ["layton-recomp-x86_64.AppImage", "AppRun"],
+    "program": ["layton-recomp-x86_64.AppImage", "AppRun", "layton-recomp.exe"],
     "args": ["--prepare", "--game={input:game}", "--data", "{data}"],
     "label": "Build the game from your copy",
-    "done": ["{data}/ready", "{data}/layton.so", "{data}/game/romfs.bin"],
+    "done": ["{data}/ready", "{data}/game/romfs.bin"],
     "keeps_copy": true
   },
   "config": [
@@ -93,9 +93,10 @@
     }
   ],
   "system": {
+    "windows": { "version": "10.0.18362", "graphics": { "vulkan": "1.3" } },
     "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.3" } },
     "minimum": {
-      "os": "64-bit Linux from 2022 or newer",
+      "os": "Windows 10 (version 1903) or 11, 64-bit, or 64-bit Linux from 2022 or newer",
       "gpu": "A graphics card with Vulkan 1.3",
       "storage": "4 GB"
     }

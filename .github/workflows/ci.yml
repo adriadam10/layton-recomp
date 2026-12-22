@@ -27,24 +27,64 @@ jobs:
       - name: The ARM translation against Unicorn
         run: uv run --with unicorn python -m tools.test_cpu 300 1
 
-  linux:
+  package:
+    name: ${{ matrix.system }}
     runs-on: ubuntu-latest
     container: ubuntu:22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [linux, windows]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/package
         with:
-          path: |
-            build-release/deps
-            build-release/downloads
-          key: deps-${{ hashFiles('packaging/build.sh', 'tools/package.py') }}
-          restore-keys: deps-
-      - run: packaging/build.sh 0.0.0
-        shell: bash
+          system: ${{ matrix.system }}
+          version: 0.0.0
       - name: The unpacked package refuses a file that is not the game
+        if: matrix.system == 'linux'
         shell: bash
         run: |
           app=$PWD/build-release/dist/layton-recomp-0.0.0-linux-x86_64
           cd /tmp
           "$app/AppRun" --prepare --game=/etc/hostname --data /tmp/data | tee out.txt || true
           grep '^wrong-input game ' out.txt
+      - uses: actions/upload-artifact@v7
+        if: matrix.system == 'windows'
+        with:
+          name: windows
+          path: build-release/dist/*.zip
+          compression-level: 0
+          retention-days: 7
+
+  # The package on a real Windows, as far as it goes without a game and without a graphics card
+  windows-try:
+    needs: package
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+      - run: 7z x -bd -y layton-recomp-0.0.0-windows-x86_64.zip > /dev/null
+      - name: It refuses a file that is not the game
+        run: |
+          echo hello > copy.3ds
+          layton-recomp-0.0.0-windows-x86_64/layton-recomp.exe --prepare --game=copy.3ds --data data | tee out.txt || true
+          grep '^wrong-input game ' out.txt
+      - name: Its Python finds what the setup needs
+        run: |
+          layton-recomp-0.0.0-windows-x86_64/setup/python/python.exe -Es -Xutf8 -c "
+          import sys; sys.path.insert(0, 'tools')
+          import ctrcrypto, extract, prepare, shaders
+          assert prepare.free_mib() > 1000 and prepare.jobs() >= 1"
+      - name: Its compiler makes a module that takes the program's functions
+        run: |
+          app=layton-recomp-0.0.0-windows-x86_64
+          printf '#include "cpu.h"\nGAME_API void go(CPU *c) { g_mem[0] = 1; rt_svc(c, rt_dispatch_gen); }\n' > go.c
+          "$app/setup/zig/zig.exe" cc -target x86_64-windows-gnu -O2 -std=gnu11 -I runtime -shared go.c \
+            "$app/setup/liblayton-recomp.dll.a" -s -o go.dll
+          ls -l go.dll

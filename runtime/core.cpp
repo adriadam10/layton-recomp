@@ -1,12 +1,11 @@
 // Logging, guest memory reservation, and the address -> recompiled function dispatcher.
-#include <sys/mman.h>
 #include <unistd.h>
 
-#include <dlfcn.h>
 #include "platform.h"
 
 #include <algorithm>
 #include <atomic>
+#include <filesystem>
 #include <map>
 #include <mutex>
 
@@ -25,7 +24,8 @@ u64 g_frame;
 
 void rt_log_open(const std::string &path) {
     std::lock_guard<std::mutex> lk(log_mutex);
-    rename(path.c_str(), (path + ".prev").c_str());
+    std::error_code ec;
+    std::filesystem::rename(path, path + ".prev", ec);
     log_file = fopen(path.c_str(), "w");
 }
 
@@ -82,14 +82,11 @@ namespace mem {
 static u32 hle_next = HLE_BASE;
 
 void init() {
-    // 4 GiB for the guest address space plus a guard so unaligned accesses at the top stay mapped
-    size_t size = (1ull << 32) + 0x10000;
-    void *p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
-    if (p == MAP_FAILED)
+    g_mem = platform::reserve_guest_memory();
+    if (!g_mem)
         FATAL(TARGET_OS_IOS ? "cannot reserve guest memory (an iPhone or iPad needs the app signed with the Extended "
                               "Virtual Addressing capability)\n"
                             : "cannot reserve guest memory\n");
-    g_mem = (u8 *)p;
 }
 
 u32 paddr_to_vaddr(u32 pa) {

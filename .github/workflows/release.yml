@@ -1,8 +1,8 @@
 name: Release
 
-# A tag vX.Y.Z builds the Linux package and publishes it with its section of CHANGELOG.md as notes. Nothing of the game
-# is in it: tools/package.py stops if something is. The package is tried before the tag, with the player's whole
-# setup: tools/release.sh.
+# A tag vX.Y.Z builds the packages for Linux and Windows and publishes them with its section of CHANGELOG.md as notes. Nothing of the game
+# is in them: tools/package.py stops if something is. Both are tried before the tag, with the player's whole setup:
+# tools/release.sh.
 on:
   push:
     tags: ["v*"]
@@ -14,37 +14,52 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
-  linux:
+  package:
+    name: ${{ matrix.system }}
     runs-on: ubuntu-latest
     container: ubuntu:22.04
+    strategy:
+      matrix:
+        system: [linux, windows]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/package
+        with:
+          system: ${{ matrix.system }}
+          version: ${{ github.ref_name }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}
+          path: |
+            build-release/dist/*.tar.xz
+            build-release/dist/*.AppImage
+            build-release/dist/*.zip
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
-        with:
-          path: |
-            build-release/deps
-            build-release/downloads
-          key: deps-${{ hashFiles('packaging/build.sh', 'tools/package.py') }}
-          restore-keys: deps-
       - name: Notes from the changelog
-        shell: bash
         run: |
-          mkdir -p build-release
-          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > build-release/notes.md
-          grep -q '[^[:space:]]' build-release/notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
-      - run: packaging/build.sh "${GITHUB_REF_NAME#v}"
-        shell: bash
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist && [ "$(ls dist | wc -l)" = 3 ]
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-path: build-release/dist/layton-recomp-*.*
+          subject-path: dist/*
       - uses: softprops/action-gh-release@v3
         with:
-          body_path: build-release/notes.md
+          body_path: notes.md
           fail_on_unmatched_files: true
-          files: |
-            build-release/dist/*.tar.xz
-            build-release/dist/*.AppImage
+          files: dist/*

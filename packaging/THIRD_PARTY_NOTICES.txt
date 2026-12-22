@@ -6,8 +6,12 @@ layton-recomp is under the EUPL-1.2 (LICENSE). Its package also carries, each un
   shaderc, glslang, SPIRV-Tools, SPIRV-Headers   Apache-2.0, BSD-3-Clause, MIT   in the program
   VulkanMemoryAllocator  MIT          in the program
   xxHash                 BSD-2-Clause in the program
-  GCC's libstdc++ and libgcc   GPL-3.0 with the GCC Runtime Library Exception   in the program
+  GCC's libstdc++ and libgcc   GPL-3.0 with the GCC Runtime Library Exception   in the Linux program
+  FreeType               FTL          in the Windows program
+  HarfBuzz               Old MIT      in the Windows program
+  LLVM's libc++ and compiler-rt   Apache-2.0 with exceptions   in the Windows program
+  mingw-w64's runtime    ZPL-2.1 and public domain   in the Windows program, and in the code built from the game
   CPython (python-build-standalone)   PSF-2.0; the licences of its parts in setup/python
-  zig                    MIT          setup/zig/LICENSE; LLVM (Apache-2.0 with exceptions) and glibc's stubs in it
+  zig                    MIT          setup/zig/LICENSE; LLVM (Apache-2.0 with exceptions), glibc's stubs and mingw-w64 in it
 
 Nothing of the game is here: every player builds it from their own copy.

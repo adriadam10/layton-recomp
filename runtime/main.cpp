@@ -6,10 +6,6 @@
 //   layton-recomp GAMEDIR                   development: an extracted game, the layton.so beside the program, ./save
 //
 // DIR holds everything the game writes: --data, else $RECOMPLAUNCHER_DATA, else platform::app_data_dir().
-#include <dlfcn.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <SDL3/SDL.h>
 
 #include <filesystem>
@@ -32,15 +28,16 @@ static std::string g_log = "log.txt";
 
 template <class T>
 static const T *symbol(void *h, const char *name, bool needed = true) {
-    const auto p = (const T *)dlsym(h, name);
+    const auto p = (const T *)platform::library_symbol(h, name);
     if (!p && needed) FATAL("the game's code has no %s: prepare the game again\n", name);
     return p;
 }
 
 // the game's translated code and vertex programs
 static void load_code(const std::string &lib) {
-    void *h = dlopen(lib.c_str(), RTLD_NOW);
-    if (!h) FATAL("cannot load the game's code: %s\n", dlerror());
+    std::string error;
+    void *h = platform::load_library(lib, &error);
+    if (!h) FATAL("cannot load the game's code: %s\n", error.c_str());
     set_game_code(symbol<GuestEntry>(h, "guest_entries"), *symbol<u32>(h, "guest_entry_count"));
     set_game_shaders(symbol<GuestShader>(h, "guest_shaders"), *symbol<u32>(h, "guest_shader_count"));
     if (const auto n = symbol<u32>(h, "guest_class_count", false))
@@ -56,7 +53,7 @@ static int compile_shaders(const std::string &dir) {
         if (e.path().extension() != ".vert") continue;
         std::ifstream f(e.path());
         const std::string glsl((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        const auto spirv = compiler.CompileGlslToSpv(glsl, shaderc_vertex_shader, e.path().c_str(), options);
+        const auto spirv = compiler.CompileGlslToSpv(glsl, shaderc_vertex_shader, e.path().string().c_str(), options);
         if (spirv.GetCompilationStatus() != shaderc_compilation_status_success) {
             fprintf(stderr, "%s\n", spirv.GetErrorMessage().c_str());
             return 1;
@@ -68,15 +65,25 @@ static int compile_shaders(const std::string &dir) {
     return 0;
 }
 
-// The package's own Python runs the preparer: usr/bin/layton-recomp, setup/python, setup/src/tools/prepare.py.
+#ifdef _WIN32
+#define CODE_MODULE "layton.dll"
+#define PYTHON "python/python.exe"
+#else
+#define CODE_MODULE "layton.so"
+#define PYTHON "python/bin/python3"
+#endif
+
+// The package's own Python runs the preparer: setup/python and setup/src/tools/prepare.py, in the package's folder. The
+// program is there on Windows, and in its usr/bin on Linux.
 static int prepare(const fs::path &exe, char **args) {
-    const fs::path setup = exe.parent_path().parent_path().parent_path() / "setup";
-    const std::string python = setup / "python/bin/python3", script = setup / "src/tools/prepare.py";
-    std::vector<char *> v{(char *)python.c_str(), (char *)"-Es", (char *)script.c_str()};
+    fs::path setup = exe.parent_path() / "setup";
+    if (!fs::exists(setup)) setup = exe.parent_path().parent_path().parent_path() / "setup";
+    const std::string python = (setup / PYTHON).string(), script = (setup / "src/tools/prepare.py").string();
+    std::vector<char *> v{(char *)python.c_str(), (char *)"-Es", (char *)"-Xutf8", (char *)script.c_str()};
     while (*args) v.push_back(*args++);
     v.push_back(nullptr);
-    execv(python.c_str(), v.data());
-    fprintf(stderr, "%s: %s (in a source tree, run tools/prepare.py itself)\n", python.c_str(), strerror(errno));
+    const std::string why = platform::become(python, v.data());
+    fprintf(stderr, "%s: %s (in a source tree, run tools/prepare.py itself)\n", python.c_str(), why.c_str());
     return 1;
 }
 
@@ -86,6 +93,7 @@ static void fatal_dialog(const char *msg) {
 }
 
 int main(int argc, char **argv) {
+    platform::init();
     g_argv = argv;
     const fs::path exe = platform::exe_path();
     std::string dir, data;
@@ -98,12 +106,12 @@ int main(int argc, char **argv) {
         else if (a == "-vv") g_verbose = 2;
         else dir = a;
     }
-    std::string code = exe.parent_path() / "layton.so";
+    std::string code = (exe.parent_path() / CODE_MODULE).string();
     const bool player = dir.empty();
     if (player) {
         if (data.empty()) data = platform::app_data_dir();
         dir = data + "/game";
-        code = data + "/layton.so";
+        code = data + "/" CODE_MODULE;
         g_save_base = data + "/user";
         g_log = data + "/logs/layton.log";
         g_fatal_hook = fatal_dialog;

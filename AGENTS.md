@@ -4,7 +4,7 @@ Read this before changing layton-recomp with an AI agent.
 
 ## What this is
 
-A static recompilation of *Professor Layton vs. Phoenix Wright: Ace Attorney* (3DS, Europe) to a native Linux program.
+A static recompilation of *Professor Layton vs. Phoenix Wright: Ace Attorney* (3DS, Europe) to a native program for Windows and Linux.
 What is in each folder: [README.md](README.md#building-from-source). The recompiler and the runtime come from
 [nathsou/3dsrecomp](https://github.com/nathsou/3dsrecomp) (EUPL-1.2), without its emulated GPU.
 

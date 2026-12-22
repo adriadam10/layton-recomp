@@ -12,10 +12,11 @@ No keys are in this repository. They come from files you dump from your own cons
                         "Build support files" writes it (gm9/out/seeddb.bin) from the seeds of the titles installed
                         on the console; Azahar's sysdata/seeddb.bin has the same format
   --seed <32 hex digits> one title's seed instead
-AES comes from the system: macOS's CommonCrypto, elsewhere OpenSSL's libcrypto.
+AES comes from the system: macOS's CommonCrypto, on Linux OpenSSL's libcrypto, on Windows the copy of it that Python has.
 """
 import ctypes
 import ctypes.util
+import glob
 import hashlib
 import os
 import struct
@@ -48,7 +49,10 @@ if sys.platform == 'darwin':
         assert st == 0 and moved.value == len(data), 'CCCryptorUpdate: %d' % st
         return out.raw
 else:
-    _lib = ctypes.util.find_library('crypto')
+    if sys.platform == 'win32':
+        _lib = next(iter(glob.glob(os.path.join(sys.base_prefix, 'DLLs', 'libcrypto-*.dll'))), None)
+    else:
+        _lib = ctypes.util.find_library('crypto')
     assert _lib, 'AES needs OpenSSL (libcrypto)'
     _ssl = ctypes.CDLL(_lib)
     _ssl.EVP_CIPHER_CTX_new.restype = ctypes.c_void_p

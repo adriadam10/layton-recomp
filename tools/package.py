@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Make the release files of a built program: one folder, packed as a .tar.xz and as an AppImage.
+"""Make the release files of a built program: one folder, packed as a .tar.xz and as an AppImage, or as a .zip for Windows.
 
 Why one folder both ways: RecompLauncher unpacks an AppImage and plays from its folder, so the two have to run alike.
 The player has no compiler, so setup/ carries Python and zig (pinned by sha256) and the sources that tools/prepare.py
 needs. Nothing of the game goes in: check_no_game() stops on it.
 
-Usage: python3 tools/package.py PROGRAM VERSION OUT [--downloads DIR]
-Layout: AppRun, recomplauncher.json, usr/bin/layton-recomp, setup/{python,zig,src}. packaging/build.sh runs this."""
+Usage: python3 tools/package.py PROGRAM VERSION OUT [--system linux|windows] [--downloads DIR]
+Layout: AppRun, recomplauncher.json, usr/bin/layton-recomp, setup/{python,zig,src}; on Windows, layton-recomp.exe at the
+top and its import library in setup/. packaging/build.sh runs this, with LLVM_MINGW set for Windows."""
 
 import argparse
 import hashlib
@@ -15,6 +16,7 @@ import shutil
 import subprocess
 import tarfile
 import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +29,14 @@ PINS = {
     "zig": (
         "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz",
         "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a",
+    ),
+    "python-windows": (
+        PBS + "cpython-3.14.10%2B20261026-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+        "c1876a9795d3a94ee49a1499a69cd91e26ca3e2829593f93fa6e4db90d05402b",
+    ),
+    "zig-windows": (
+        "https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip",
+        "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e",
     ),
     "appimagetool": (
         "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage",
@@ -41,10 +51,19 @@ SOURCES = ["tools/prepare.py", "tools/extract.py", "tools/ctrcrypto.py", "tools/
 SOURCES += ["tools/recomp/*.py", "games/*/*.txt", "runtime/cpu.h"]
 # zig's parts for other systems, and Python's that nothing here imports
 ZIG_DROP = ["doc", "lib/docs", "lib/build-web", "lib/init", "lib/libcxx", "lib/libcxxabi", "lib/libtsan"]
-ZIG_DROP += [f"lib/libc/{x}" for x in ("darwin", "freebsd", "netbsd", "openbsd", "mingw", "musl", "wasi")]
-PYTHON_DROP = ["include", "share", "lib/tcl*", "lib/tk*", "lib/itcl*", "lib/thread*", "lib/pkgconfig"]
-PYTHON_DROP += [f"lib/python3.14/{x}" for x in ("idlelib", "tkinter", "ensurepip", "site-packages", "turtledemo", "test")]
-PYTHON_DROP += ["lib/python3.14/config-*"]
+ZIG_DROP += [f"lib/libc/{x}" for x in ("darwin", "freebsd", "netbsd", "openbsd", "musl", "wasi")]
+PYTHON_UNUSED = ("idlelib", "tkinter", "ensurepip", "site-packages", "turtledemo", "test")
+DROP = {
+    "linux": (
+        [*ZIG_DROP, "lib/libc/mingw"],
+        ["include", "share", "lib/tcl*", "lib/tk*", "lib/itcl*", "lib/thread*", "lib/pkgconfig"]
+        + [f"lib/python3.14/{x}" for x in (*PYTHON_UNUSED, "config-*")],
+    ),
+    "windows": (
+        [*ZIG_DROP, "lib/libc/glibc"],
+        ["include", "libs", "tcl", "Scripts", "DLLs/tcl*", "DLLs/tk*", "DLLs/_tkinter*"] + [f"Lib/{x}" for x in PYTHON_UNUSED],
+    ),
+}
 APPRUN = '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/layton-recomp" "$@"\n'
 DESKTOP = """[Desktop Entry]
 Type=Application
@@ -83,6 +102,12 @@ def sha256(f) -> str:  # Python 3.10 (Ubuntu 22.04) has no hashlib.file_digest
 
 def unpack(archive: Path, to: Path) -> None:
     """An archive's one top folder, as TO."""
+    if archive.suffix == ".zip":
+        with zipfile.ZipFile(archive) as z:
+            top = z.namelist()[0].split("/")[0]
+            z.extractall(to.parent)
+        (to.parent / top).rename(to)
+        return
     with tarfile.open(archive) as t:
         top = t.next().name.split("/")[0]
     with tarfile.open(archive) as t:
@@ -99,9 +124,32 @@ def drop(folder: Path, patterns: list[str]) -> None:
 def check_no_game(app: Path) -> None:
     for p in app.rglob("*"):
         bad = p.suffix in (".3ds", ".cci", ".cxi", ".cia", ".shdc", ".fa", ".moflex", ".vert", ".spv")
-        bad |= p.name in ("romfs.bin", "code.bin", "exheader.bin", "layton.so", "table.c", "shaders.c")
+        bad |= p.name in ("romfs.bin", "code.bin", "exheader.bin", "layton.so", "layton.dll", "table.c", "shaders.c")
         if bad or p.is_file() and p.suffix == ".c" and "zig/lib" not in str(p):
             raise SystemExit(f"{p} looks like part of the game: it cannot go in a package")
+
+
+def finish_linux(app: Path, downloads: Path) -> list[Path]:
+    (app / "AppRun").write_text(APPRUN)
+    (app / "AppRun").chmod(0o755)
+    (app / "layton-recomp.desktop").write_text(DESKTOP)
+    shutil.copy2(ROOT / "packaging/icon.svg", app / "layton-recomp.svg")
+    (app / ".DirIcon").symlink_to("layton-recomp.svg")
+    check_no_game(app)
+    tarball, image = (app.parent / f"{app.name}.{x}" for x in ("tar.xz", "AppImage"))
+    subprocess.run(["tar", "-C", app.parent, "-I", "xz -T0 -6", "-cf", tarball, app.name], check=True)
+    tool = fetch("appimagetool", downloads)
+    tool.chmod(0o755)
+    env = {**os.environ, "ARCH": "x86_64", "APPIMAGE_EXTRACT_AND_RUN": "1"}  # an AppImage itself: no FUSE in a container
+    cmd = [tool, "--no-appstream", "--runtime-file", fetch("runtime", downloads), app, image]
+    subprocess.run(cmd, env=env, check=True)
+    return [tarball, image]
+
+
+def finish_windows(app: Path, imports: Path) -> list[Path]:
+    shutil.copy2(imports, app / "setup")
+    check_no_game(app)
+    return [Path(shutil.make_archive(str(app), "zip", app.parent, app.name))]
 
 
 def main() -> None:
@@ -109,18 +157,20 @@ def main() -> None:
     ap.add_argument("program", type=Path)
     ap.add_argument("version", help="like 0.1.0")
     ap.add_argument("out", type=Path)
+    ap.add_argument("--system", choices=DROP, default="linux")
     ap.add_argument("--downloads", type=Path, default=ROOT / "build/downloads")
     a = ap.parse_args()
-    name = f"layton-recomp-{a.version}-linux-x86_64"
-    app = a.out.resolve() / name
+    windows = a.system == "windows"
+    app = a.out.resolve() / f"layton-recomp-{a.version}-{a.system}-x86_64"
     shutil.rmtree(app, ignore_errors=True)
-    (app / "usr/bin").mkdir(parents=True)
+    program = app / ("layton-recomp.exe" if windows else "usr/bin/layton-recomp")
+    program.parent.mkdir(parents=True)
     (app / "setup").mkdir()
-    subprocess.run(["strip", "-o", app / "usr/bin/layton-recomp", a.program], check=True)
-    unpack(fetch("python", a.downloads), app / "setup/python")
-    drop(app / "setup/python", PYTHON_DROP)
-    unpack(fetch("zig", a.downloads), app / "setup/zig")
-    drop(app / "setup/zig", ZIG_DROP)
+    strip = f"{os.environ['LLVM_MINGW']}/bin/llvm-strip" if windows else "strip"
+    subprocess.run([strip, "-o", program, a.program], check=True)
+    for tool, unused in zip(("zig", "python"), DROP[a.system], strict=True):
+        unpack(fetch(tool + "-windows" * windows, a.downloads), app / "setup" / tool)
+        drop(app / "setup" / tool, unused)
     for pattern in SOURCES:
         found = sorted(ROOT.glob(pattern))
         if not found:
@@ -131,21 +181,8 @@ def main() -> None:
             shutil.copy2(p, to)
     for p in ("LICENSE", "packaging/THIRD_PARTY_NOTICES.txt", "packaging/recomplauncher.json"):
         shutil.copy2(ROOT / p, app)
-    (app / "AppRun").write_text(APPRUN)
-    (app / "AppRun").chmod(0o755)
-    (app / "layton-recomp.desktop").write_text(DESKTOP)
-    shutil.copy2(ROOT / "packaging/icon.svg", app / "layton-recomp.svg")
-    (app / ".DirIcon").symlink_to("layton-recomp.svg")
-    check_no_game(app)
-
-    subprocess.run(["tar", "-C", app.parent, "-I", "xz -T0 -6", "-cf", app.parent / f"{name}.tar.xz", name], check=True)
-    tool = fetch("appimagetool", a.downloads)
-    tool.chmod(0o755)
-    env = {**os.environ, "ARCH": "x86_64", "APPIMAGE_EXTRACT_AND_RUN": "1"}  # an AppImage itself: no FUSE in a container
-    image = app.parent / f"{name}.AppImage"
-    cmd = [tool, "--no-appstream", "--runtime-file", fetch("runtime", a.downloads), app, image]
-    subprocess.run(cmd, env=env, check=True)
-    for p in (app.parent / f"{name}.tar.xz", image):
+    made = finish_windows(app, a.program.parent / "liblayton-recomp.dll.a") if windows else finish_linux(app, a.downloads)
+    for p in made:
         print(f"{p.name}: {p.stat().st_size >> 20} MB")
 
 

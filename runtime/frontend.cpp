@@ -304,9 +304,10 @@ extern char **g_argv;
     _exit(0);
 #endif
     LOG("frontend: restarting\n");
-    unsetenv("RECOMP_INPUT");  // a test script runs once
-    if (const std::string exe = platform::exe_path(); !exe.empty()) execv(exe.c_str(), g_argv);
-    FATAL("cannot restart: %s\n", strerror(errno));
+    SDL_unsetenv_unsafe("RECOMP_INPUT");  // a test script runs once
+    const std::string exe = platform::exe_path();
+    const std::string why = exe.empty() ? "where the program is is not known" : platform::become(exe, g_argv);
+    FATAL("cannot restart: %s\n", why.c_str());
 }
 void frontend_restart() {
     relaunch("Open the app again to restart the game.");

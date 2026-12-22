@@ -2,7 +2,7 @@
 
 <h1 align="center">layton-recomp</h1>
 
-<p align="center"><b><i>Professor Layton vs. Phoenix Wright: Ace Attorney</i> (Nintendo 3DS) recompiled to run natively on Linux.</b></p>
+<p align="center"><b><i>Professor Layton vs. Phoenix Wright: Ace Attorney</i> (Nintendo 3DS) recompiled to run natively on Windows and Linux.</b></p>
 
 <p align="center">
   <a href="https://recomplauncher.com/game/layton-recomp"><img src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" alt="Get it on RecompLauncher" height="56"></a>
@@ -28,7 +28,8 @@ the internet.
 Early (December 2026). The intro, the prologue and the first puzzle play and look right. What comes after has not been
 played through yet: expect problems, and [report them](https://github.com/adriadam10/layton-recomp/issues/new?template=bug_report.yml).
 
-- **Linux only**, x86-64, from 2022 or newer (glibc 2.35), with a graphics card that has Vulkan 1.3.
+- **Windows 10 (version 1903) or 11, or Linux** from 2022 or newer (glibc 2.35), x86-64, with a graphics card that has
+  Vulkan 1.3.
 - **European release only**: `CTR-P-AVSZ`, in English, French, German, Italian or Spanish.
 
 ## Playing
@@ -39,8 +40,9 @@ builds the game on your PC, once per release; you install no compiler or anythin
 **Easy Setup**: install it from [RecompLauncher](https://recomplauncher.com/game/layton-recomp), pick your copy and press
 Play. The launcher brings the updates and keeps your saves.
 
-**On its own**: download the AppImage from the [releases](https://github.com/adriadam10/layton-recomp/releases) and run,
-once:
+**On its own**: download the file for your system from the
+[releases](https://github.com/adriadam10/layton-recomp/releases). `--prepare` is needed once per release; after it, open
+the program to play. On Linux, with the AppImage:
 
 ```sh
 chmod +x layton-recomp-*.AppImage
@@ -48,8 +50,15 @@ chmod +x layton-recomp-*.AppImage
 ./layton-recomp-*.AppImage
 ```
 
-Everything it writes goes to `~/.local/share/layton-recomp`: the game, your saves (`user/`) and the logs (`logs/`).
-`--data DIR` moves it all.
+On Windows, unpack the `.zip` and, in a terminal in its folder:
+
+```bat
+start /wait layton-recomp.exe --prepare --game=C:\path\to\your\copy.3ds
+layton-recomp.exe
+```
+
+Everything it writes goes to `~/.local/share/layton-recomp`, or `%LOCALAPPDATA%\layton-recomp` on Windows: the game, your
+saves (`user/`) and the logs (`logs/`). `--data DIR` moves it all.
 
 | 3DS | Keyboard and mouse | Gamepad |
 |---|---|---|
@@ -75,7 +84,8 @@ cmake build && ninja -C build                             # build/layton.so, the
 build/layton-recomp data/layton
 ```
 
-`packaging/build.sh VERSION` makes the release files, inside an `ubuntu:22.04` container.
+`packaging/build.sh VERSION linux` or `windows` makes the release files, inside an `ubuntu:22.04` container. The Windows
+program is built there too, with llvm-mingw.
 
 | Folder | What is in it |
 |---|---|

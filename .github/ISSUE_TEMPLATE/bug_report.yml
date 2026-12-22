@@ -26,8 +26,8 @@ body:
     id: system
     attributes:
       label: System
-      description: Distribution, CPU, GPU and driver version.
-      placeholder: Arch Linux, Ryzen 5 5600, RX 6600 (Mesa 26.2 RADV)
+      description: Windows version or distribution, CPU, GPU and driver version.
+      placeholder: Windows 11, Ryzen 5 5600, RX 6600 (driver 26.11.1)
     validations:
       required: true
   - type: dropdown

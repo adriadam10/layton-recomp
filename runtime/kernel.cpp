@@ -1,10 +1,6 @@
 // Kernel objects, scheduler and SVCs.
 #include "kernel.h"
 
-#include <dlfcn.h>
-#include <pthread.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <chrono>
 #include <set>
@@ -451,13 +447,8 @@ std::shared_ptr<Thread> create_thread(u32 entry, u32 arg, u32 stack_top, s32 pri
     t->cpu.fpscr = 0x03C00000;  // RunFast: default NaN, flush to zero (what the SDK sets)
     t->cpu.thread = t.get();
     threads.push_back(t);
-    pthread_attr_t attr;
-    pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr, 64 << 20);
-    pthread_t pt;
-    if (pthread_create(&pt, &attr, thread_main, t.get())) FATAL("pthread_create failed\n");
-    t->host_id = platform::thread_handle(pt);
-    pthread_detach(pt);
+    t->host_id = platform::start_thread(thread_main, t.get(), 64 << 20);
+    if (!t->host_id) FATAL("cannot make a thread\n");
     if (schedlog_thread() >= 0) LOG("[sched] thread %u made: entry %08x, priority %d\n", t->id, entry, prio);
     if (start) make_ready(t.get());
     return t;
@@ -486,7 +477,7 @@ static void thread_exit_locked(Thread *t, Lock &lk) {
         next->cv.notify_one();
     }
     lk.unlock();
-    pthread_exit(nullptr);
+    platform::end_thread();
 }
 
 // ---------------------------------------------------------------- memory bookkeeping
@@ -1125,7 +1116,7 @@ void svc_dispatch(CPU *c, u32 imm) {
         thread_local u32 window_calls;
         if (++window_calls == 64) {
             const u64 now = real_ns();
-            if (now - window_start < 64000) usleep(30);
+            if (now - window_start < 64000) platform::rest_briefly();
             window_start = real_ns();
             window_calls = 0;
         }
@@ -1152,12 +1143,12 @@ static std::string guest_backtrace(Thread *t) {
     std::string out;
     const void *last = nullptr;
     for (int i = 0; i < n; i++) {
-        Dl_info di;
-        if (!dladdr((void *)(pcs[i] & 0x0000FFFFFFFFFFFFull), &di) || !di.dli_sname) continue;
-        if (strncmp(di.dli_sname, "f_", 2) || di.dli_saddr == last) continue;
-        last = di.dli_saddr;
+        const void *start = nullptr;
+        const std::string name = platform::symbol_at((void *)(pcs[i] & 0x0000FFFFFFFFFFFFull), &start);
+        if (name.compare(0, 2, "f_") || start == last) continue;
+        last = start;
         out += out.empty() ? " in " : " < ";
-        out += di.dli_sname + 2;
+        out += name.substr(2);
     }
     return out;
 }

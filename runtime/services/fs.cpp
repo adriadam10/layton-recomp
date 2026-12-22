@@ -1,15 +1,11 @@
 // fs:USER: RomFS from romfs.bin, save data / extdata / sdmc in host folders.
-#include <dirent.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <mutex>
 
+#include "../hostfile.h"
 #include "../loader.h"
 #include "../service.h"
 #include "services.h"
@@ -193,14 +189,14 @@ static std::vector<RomfsExtra> romfs_extra;
 
 static void build_romfs_index() {
     std::vector<u8> hdr(0x28);
-    if (pread(romfs_fd, hdr.data(), 0x28, 0) != 0x28) return;
+    if (hostfile::pread(romfs_fd, hdr.data(), 0x28, 0) != 0x28) return;
     auto u32at = [](const std::vector<u8> &b, size_t o) { u32 v; memcpy(&v, &b[o], 4); return v; };
     u32 dmeta_off = u32at(hdr, 0x0C), dmeta_len = u32at(hdr, 0x10);
     u32 fmeta_off = u32at(hdr, 0x1C), fmeta_len = u32at(hdr, 0x20);
     u32 data_off = u32at(hdr, 0x24);
     std::vector<u8> dm(dmeta_len), fm(fmeta_len);
-    if (pread(romfs_fd, dm.data(), dmeta_len, dmeta_off) != (ssize_t)dmeta_len) return;
-    if (pread(romfs_fd, fm.data(), fmeta_len, fmeta_off) != (ssize_t)fmeta_len) return;
+    if (hostfile::pread(romfs_fd, dm.data(), dmeta_len, dmeta_off) != (s64)dmeta_len) return;
+    if (hostfile::pread(romfs_fd, fm.data(), fmeta_len, fmeta_off) != (s64)fmeta_len) return;
     auto name = [](const std::vector<u8> &b, size_t o, u32 len) {
         std::string s;
         for (u32 i = 0; i + 1 < len; i += 2) s += (char)b[o + i];
@@ -238,17 +234,16 @@ static void build_romfs_index() {
             pos = e == std::string::npos ? spec.size() : e + 1;
             size_t eq = item.find('=');
             auto it = eq == std::string::npos ? entry.end() : entry.find(item.substr(0, eq));
-            int fd = eq == std::string::npos ? -1 : open(item.substr(eq + 1).c_str(), O_RDONLY);
+            int fd = eq == std::string::npos ? -1 : hostfile::open(item.substr(eq + 1).c_str(), O_RDONLY);
             if (it == entry.end() || fd < 0) {
                 LOG("[fs] romfs replace: cannot use '%s'\n", item.c_str());
                 continue;
             }
-            struct stat st;
-            fstat(fd, &st);
-            romfs_extra.push_back({end, (u64)st.st_size, fd});
+            const u64 sz = hostfile::size(fd);
+            romfs_extra.push_back({end, sz, fd});
             RomfsPatch p;
             p.at = fmeta_off + it->second + 8;
-            u64 fo = end - data_off, sz = (u64)st.st_size;
+            const u64 fo = end - data_off;
             memcpy(p.bytes, &fo, 8);
             memcpy(p.bytes + 8, &sz, 8);
             romfs_patches.push_back(p);
@@ -295,11 +290,9 @@ static std::mutex romfs_mtx;
 static bool open_romfs() {
     std::lock_guard<std::mutex> lk(romfs_mtx);
     if (romfs_fd >= 0) return true;
-    const int fd = open((g_game.dir + "/romfs.bin").c_str(), O_RDONLY);
+    const int fd = hostfile::open((g_game.dir + "/romfs.bin").c_str(), O_RDONLY);
     if (fd < 0) return false;
-    struct stat st;
-    fstat(fd, &st);
-    romfs_size = (u64)st.st_size;
+    romfs_size = hostfile::size(fd);
     romfs_fd = fd;
     build_romfs_index();
     return true;
@@ -311,7 +304,7 @@ std::vector<u8> romfs_file(const std::string &path) {
     for (const auto &f : romfs_index)
         if (f.path == path) {
             std::vector<u8> d(f.size);
-            if (pread(romfs_fd, d.data(), f.size, (off_t)f.off) != (ssize_t)f.size) return {};
+            if (hostfile::pread(romfs_fd, d.data(), f.size, (s64)f.off) != (s64)f.size) return {};
             return d;
         }
     return {};
@@ -398,13 +391,11 @@ struct FileSession : Service {
     std::string path;
     FileSession() : Service("fs file") {}
     ~FileSession() override {
-        if (fd >= 0 && !romfs) close(fd);
+        if (fd >= 0 && !romfs) hostfile::close(fd);
     }
     u64 file_size() {
         if (romfs) return size;
-        struct stat st;
-        fstat(fd, &st);
-        return (u64)st.st_size;
+        return hostfile::size(fd);
     }
     void handle(IPC &ipc) override {
         switch (ipc.cmd()) {
@@ -416,17 +407,17 @@ struct FileSession : Service {
             if (romfs) {
                 log_romfs_read(base + off);
                 if (off >= size) n = 0;
-                else n = pread(romfs_fd, gptr(dst), (size_t)std::min<u64>(len, size - off), (off_t)(base + off));
+                else n = hostfile::pread(romfs_fd, gptr(dst), (size_t)std::min<u64>(len, size - off), (s64)(base + off));
                 for (auto &x : romfs_extra)
                     if (base + off >= x.off && base + off < x.off + x.size)
-                        n = pread(x.fd, gptr(dst), (size_t)std::min<u64>(len, x.off + x.size - base - off),
-                                  (off_t)(base + off - x.off));
+                        n = hostfile::pread(x.fd, gptr(dst), (size_t)std::min<u64>(len, x.off + x.size - base - off),
+                                  (s64)(base + off - x.off));
                 for (auto &p : romfs_patches)
                     for (u32 i = 0; i < 16; i++)
                         if (p.at + i >= base + off && p.at + i < base + off + (u64)std::max<s64>(n, 0))
                             w8(dst + (u32)(p.at + i - base - off), p.bytes[i]);
             } else {
-                n = pread(fd, gptr(dst), len, (off_t)off);
+                n = hostfile::pread(fd, gptr(dst), len, (s64)off);
             }
             if (n < 0) n = 0;
             if (g_verbose >= 2) LOG("[fs] read %s off %llx len %x -> %lld\n", romfs ? "romfs" : path.c_str(), (unsigned long long)off, len, (long long)n);
@@ -441,7 +432,7 @@ struct FileSession : Service {
             u64 off = (u64)ipc[1] | ((u64)ipc[2] << 32);
             u32 len = ipc[3];
             u32 src = ipc[6];
-            s64 n = romfs ? 0 : pwrite(fd, gptr(src), len, (off_t)off);
+            s64 n = romfs ? 0 : hostfile::pwrite(fd, gptr(src), len, (s64)off);
             if (n < 0) n = 0;
             if (g_verbose) LOG("[fs] write %s off %llx len %x\n", path.c_str(), (unsigned long long)off, len);
             if (!romfs && n > 0) save_changed(path);
@@ -458,7 +449,7 @@ struct FileSession : Service {
             break;
         case 0x0805:  // SetSize
             if (!romfs) {
-                if (ftruncate(fd, (off_t)((u64)ipc[1] | ((u64)ipc[2] << 32)))) {
+                if (hostfile::truncate(fd, (s64)((u64)ipc[1] | ((u64)ipc[2] << 32)))) {
                 }
                 save_changed(path);
             }
@@ -632,7 +623,7 @@ struct FsUser : Service {
     u32 open_file(Archive *a, const LowPath &p, u32 flags, ObjPtr *out) {
         auto fs = std::make_shared<FileSession>();
         if (a->id == 0x2345678A) {
-            fs->fd = open(a->host.c_str(), O_RDONLY);
+            fs->fd = hostfile::open(a->host.c_str(), O_RDONLY);
             if (fs->fd < 0) return ERR_NOT_FOUND;
             VLOG("[fs] system archive file %s\n", a->host.c_str());
         } else if (a->romfs) {
@@ -648,7 +639,7 @@ struct FsUser : Service {
                 std::string name = nm;
                 if (!name.empty() && name[0] == '.') name = name.substr(1);
                 fs->romfs = false;
-                fs->fd = open((g_game.dir + "/exefs/" + name + ".bin").c_str(), O_RDONLY);
+                fs->fd = hostfile::open((g_game.dir + "/exefs/" + name + ".bin").c_str(), O_RDONLY);
                 VLOG("[fs] SelfNCCH ExeFS %s -> %s\n", nm, fs->fd >= 0 ? "ok" : "missing");
                 if (fs->fd < 0) return ERR_NOT_FOUND;
             } else if (p.data.size() >= 4 && p.word(0) != 0) {
@@ -661,7 +652,7 @@ struct FsUser : Service {
             int oflags = (flags & 2) ? O_RDWR : O_RDONLY;
             if (flags & 4) oflags |= O_CREAT;
             if (fsys::is_directory(path)) return fs_err(250, 7, 28);
-            fs->fd = open(path.c_str(), oflags, 0644);
+            fs->fd = hostfile::open(path.c_str(), oflags, 0644);
             if (fs->fd < 0) {
                 VLOG("[fs] open %s failed\n", path.c_str());
                 return fsys::exists(fsys::path(path).parent_path()) ? ERR_FILE_NOT_FOUND : ERR_PATH_NOT_FOUND;
@@ -762,11 +753,11 @@ struct FsUser : Service {
             u64 size = (u64)ipc[7] | ((u64)ipc[8] << 32);
             if (fsys::exists(path)) { ipc.result(ERR_FILE_EXISTS); break; }
             if (!fsys::exists(fsys::path(path).parent_path())) { ipc.result(ERR_PATH_NOT_FOUND); break; }
-            int fd = open(path.c_str(), O_CREAT | O_RDWR, 0644);
+            int fd = hostfile::open(path.c_str(), O_CREAT | O_RDWR, 0644);
             if (fd >= 0) {
-                if (ftruncate(fd, (off_t)size)) {
+                if (hostfile::truncate(fd, (s64)size)) {
                 }
-                close(fd);
+                hostfile::close(fd);
             }
             VLOG("[fs] CreateFile %s size %llx\n", path.c_str(), (unsigned long long)size);
             save_changed(path);

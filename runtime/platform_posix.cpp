@@ -3,9 +3,12 @@
 
 #include <SDL3/SDL.h>
 #include <dirent.h>
+#include <dlfcn.h>
 #include <execinfo.h>
 #include <semaphore.h>
+#include <pthread.h>
 #include <signal.h>
+#include <sys/mman.h>
 #include <ucontext.h>
 #include <unistd.h>
 
@@ -24,6 +27,57 @@
 #include "uiview.h"
 
 namespace platform {
+
+void init() {}
+
+uint8_t *reserve_guest_memory() {
+    void *p = mmap(nullptr, (1ull << 32) + 0x10000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+    return p == MAP_FAILED ? nullptr : (uint8_t *)p;
+}
+
+void *load_library(const std::string &path, std::string *error) {
+    void *h = dlopen(path.c_str(), RTLD_NOW);
+    if (!h) *error = dlerror();
+    return h;
+}
+
+const void *library_symbol(void *library, const char *name) { return dlsym(library, name); }
+
+std::string symbol_at(const void *pc, const void **start) {
+    Dl_info di;
+    if (!dladdr(pc, &di) || !di.dli_sname) return "";
+    if (start) *start = di.dli_saddr;
+    return di.dli_sname;
+}
+
+static void sample_init();
+uint64_t start_thread(void *(*run)(void *), void *arg, size_t stack) {
+    sample_init();
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, stack);
+    pthread_t t;
+    if (pthread_create(&t, &attr, run, arg)) return 0;
+    pthread_detach(t);
+    return (uint64_t)t;
+}
+
+void end_thread() { pthread_exit(nullptr); }
+
+void rest_briefly() { usleep(30); }
+
+std::string become(const std::string &program, char *const *argv) {
+    execv(program.c_str(), argv);
+    return strerror(errno);
+}
+
+std::tm local_time(time_t t) {
+    std::tm out{};
+    localtime_r(&t, &out);
+    return out;
+}
+
+int64_t local_seconds(time_t t) { return (int64_t)t + local_time(t).tm_gmtoff; }
 
 std::string exe_path() {
     char buf[PATH_MAX];
@@ -112,8 +166,9 @@ void sample_handler(int, siginfo_t *, void *ctx) {
     sem_post(&sample_done);
     errno = saved;
 }
+}  // namespace
 
-void sample_init() {
+static void sample_init() {
     static std::once_flag once;
     std::call_once(once, [] {
         void *warm[2];
@@ -125,12 +180,6 @@ void sample_init() {
         sigemptyset(&sa.sa_mask);
         sigaction(sample_sig(), &sa, nullptr);
     });
-}
-}  // namespace
-
-uint64_t thread_handle(pthread_t t) {
-    sample_init();
-    return (uint64_t)t;
 }
 
 bool is_current_thread(uint64_t handle) { return handle && pthread_equal((pthread_t)handle, pthread_self()); }

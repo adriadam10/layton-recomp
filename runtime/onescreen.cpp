@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "platform.h"
 #include "profile.h"
 #include "rt.h"
 #include "settings.h"
@@ -655,12 +656,11 @@ std::string host_label(u32 bit) {
 
 std::string clock_text() {
     const time_t t = time(nullptr) + (time_t)g_settings.clock_offset;
-    struct tm tm;
-    localtime_r(&t, &tm);
+    const tm local = platform::local_time(t);
     char b[32];
-    strftime(b, sizeof b, "%l:%M %p", &tm);
-    std::string s = b;
-    return s[0] == ' ' ? s.substr(1) : s;
+    strftime(b, sizeof b, "%I:%M %p", &local);
+    const std::string s = b;
+    return s[0] == '0' ? s.substr(1) : s;
 }
 
 // whether an overlay target can be used now (else its input plays its own 3DS button)

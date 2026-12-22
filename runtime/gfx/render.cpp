@@ -3,6 +3,7 @@
 // Render targets keep the console's orientation (screens on their side); row y of an image is the target's y, so
 // a target drawn before is sampled as any other texture. The console's y goes up from the end of the memory: what is
 // drawn or shown in part of an image is at its last rows, not at its first ones.
+#include <SDL3/SDL.h>
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -134,6 +135,9 @@ Image make_image(u32 w, u32 h, VkFormat format, VkImageUsageFlags usage, u32 lev
 
 void init() {
     if (dev) return;
+#ifdef _WIN32  // loaded on its first call (CMakeLists.txt), so that a PC without it is told in words
+    if (!SDL_LoadObject("vulkan-1.dll")) FATAL("This PC has no Vulkan: install your graphics card's driver.\n");
+#endif
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.apiVersion = VK_API_VERSION_1_3;
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
@@ -154,7 +158,7 @@ void init() {
         if (!phys || (q.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU && props.deviceType != q.deviceType))
             phys = p, props = q;
     }
-    if (!phys) FATAL("gfx: no Vulkan 1.3 device\n");
+    if (!phys) FATAL("No graphics card with Vulkan 1.3: update its driver.\n");
     LOG("[gfx] native renderer on %s\n", props.deviceName);
     vkGetPhysicalDeviceQueueFamilyProperties(phys, &n, nullptr);
     std::vector<VkQueueFamilyProperties> families(n);

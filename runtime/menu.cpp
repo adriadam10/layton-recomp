@@ -107,8 +107,7 @@ std::string clock_text(const char *fmt) {
 // moves one field of the 3DS date (tm_year, tm_mon, ...) and keeps the rest
 void shift_clock(int tm::*field, int dir) {
     time_t now = time(nullptr), t = now + (time_t)g_settings.clock_offset;
-    tm lt;
-    localtime_r(&t, &lt);
+    tm lt = platform::local_time(t);
     lt.*field += dir;
     lt.tm_isdst = -1;
     g_settings.clock_offset = (s64)(mktime(&lt) - now);

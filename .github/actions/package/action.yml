@@ -1,0 +1,40 @@
+name: Build a package
+description: >
+  Runs packaging/build.sh for one system. The libraries are kept as soon as they are built, so a run that fails later does
+  not build them again, and ccache keeps the program's objects.
+inputs:
+  system:
+    description: linux or windows
+    required: true
+  version:
+    description: like 1.0.0
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v6
+      id: deps
+      with:
+        path: |
+          build-release/${{ inputs.system }}/deps
+        key: deps-${{ inputs.system }}-${{ hashFiles('packaging/build.sh', 'packaging/windows.cmake') }}
+        restore-keys: deps-${{ inputs.system }}-
+    - uses: actions/cache@v6
+      with:
+        path: build-release/downloads
+        key: downloads-${{ inputs.system }}-${{ hashFiles('packaging/build.sh', 'tools/package.py') }}
+    - uses: actions/cache@v6
+      with:
+        path: build-release/ccache
+        key: ccache-${{ inputs.system }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.system }}-
+    - run: packaging/build.sh "${{ inputs.version }}" "${{ inputs.system }}" deps
+      shell: bash
+    - uses: actions/cache/save@v6
+      if: steps.deps.outputs.cache-hit != 'true'
+      with:
+        path: |
+          build-release/${{ inputs.system }}/deps
+        key: ${{ steps.deps.outputs.cache-primary-key }}
+    - run: packaging/build.sh "${{ inputs.version }}" "${{ inputs.system }}"
+      shell: bash
