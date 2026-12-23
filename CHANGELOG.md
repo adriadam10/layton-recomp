@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 ### Changes
 
@@ -10,6 +10,7 @@
 - **Your keyboard types on the game's**: write your name as in any other program, with its capitals, accents and signs.
 - A window for each screen, the other screen in a corner and the game's speed can now be set before playing, in
   RecompLauncher too.
+- The notices over the game are in your language.
 
 ## 1.0.1
 

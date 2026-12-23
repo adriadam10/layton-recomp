@@ -6,7 +6,7 @@
   "game": "Professor Layton vs. Phoenix Wright: Ace Attorney",
   "igdb_id": "1402",
   "game_year": "2012",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "assets": { "linux": "layton-recomp-*-linux-x86_64.AppImage", "win": "layton-recomp-*-windows-x86_64.zip" },
   "blurb": "The Layton and Ace Attorney crossover for 3DS, native on Windows and Linux with its own Vulkan renderer.",
   "description": "Professor Layton vs. Phoenix Wright: Ace Attorney (Nintendo 3DS, European release) as a native program for Windows and Linux. The game's ARM code is translated to C ahead of time and compiled for your CPU, and its engine draws through a Vulkan renderer of our own: no interpreter, no JIT and no emulated GPU.\n\nEarly: the intro, the prologue and the first puzzle have been played and look right. The rest of the game is still to be played through, so expect problems and please report them.\n\nEasy Setup builds the game on your PC from your own decrypted copy. It needs about 4 GB of free space. English, French, German, Italian and Spanish. Nothing of the game is in the download, and it connects to nothing on the internet.",
