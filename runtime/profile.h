@@ -134,7 +134,11 @@ bool value(int i, s64 &v);  // a value this frame (false: its pointer chain was 
 bool value_address(int i, u32 &a);  // where it was read this frame (guest memory values)
 const Button *button();   // the HUD action button, if it applies now
 bool keyboard_active();   // the game's own keyboard is up ("keyboard when ...")
-bool key(const std::string &k, int &x, int &y);  // where a character or named key is on the bottom screen
+int tap_frames();         // for how many of the game's frames each of its keys is held, and then released
+bool has_key(const std::string &k);  // a character or a named key the keyboard has, on any page
+enum KeyTap { KEY_NONE, KEY_TYPES, KEY_TURNS_PAGE };
+// where to tap now to type it: the key, or the one that brings its page nearer
+KeyTap key_tap(const std::string &k, int &x, int &y);
 const std::vector<UnsavedMark> &unsaved_marks();
 void set_runtime(const std::string &flag, s64 v);  // a "value <name> = runtime <flag>" (read at the next update)
 bool onescreen();         // "onescreen": no corner screen in the single-screen layouts

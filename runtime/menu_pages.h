@@ -11,6 +11,7 @@
 #include "menu/words.h"
 
 namespace pages {
+void words();  // the game's words for rmenu::T(), in its language (look() does it too)
 rmenu::Look look();
 rmenu::Lang language();            // the game's: a setting, else the system's
 const rmenu::Manifest &manifest();  // recomplauncher.json, in the package or the source tree

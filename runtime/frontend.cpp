@@ -535,14 +535,50 @@ static float drag_dx, drag_dy, drag_ax, drag_ay;   // grab offset / the corner t
 static bool pip_hover;
 static int hud_tap_x, hud_tap_y;
 // typing into a game's own keyboard (profile "keyboard" / "key"): characters become taps on its keys
-static bool typing;          // the game's keyboard is up: the Mac's keyboard types into it
-static std::deque<std::pair<int, int>> key_taps;
-static u64 key_tap_start;    // frame the first queued tap began
+static bool typing;          // the game's keyboard is up: the computer's keyboard types into it
+static std::deque<std::string> typed_keys;
+static struct {
+    bool on;                 // the first queued key is being tapped, or the one that shows its page
+    profile::KeyTap kind;
+    bool released;
+    int x, y, turns;         // turns: pages turned so far for this key
+    u64 start, start_game;   // of the touch, or of its release: this frame, and the game's
+} key_tap;
 static void type_key(const std::string &k) {
-    int x, y;
-    if (!profile::key(k, x, y)) return;
-    if (key_taps.empty()) key_tap_start = frame_count;
-    key_taps.push_back({x, y});
+    if (profile::has_key(k)) typed_keys.push_back(k);
+}
+static void forget_typed_keys() {
+    typed_keys.clear();
+    key_tap = {};
+}
+// The touch that types the queued keys, if there is one this frame. Each tap is held for some of the game's own frames, then
+// released for as many: it reads the touch screen once in each, and a busy game that skips VBlanks lost taps timed by them.
+static bool typed_touch(u16 &tx, u16 &ty) {
+    const auto start = [] { key_tap.start = frame_count, key_tap.start_game = game_frames; };
+    // (60: a game that shows no new picture meanwhile)
+    if (key_tap.on && (game_frames - key_tap.start_game >= (u64)profile::tap_frames() || frame_count - key_tap.start >= 60)) {
+        if (key_tap.released) {
+            key_tap.on = false;
+            if (key_tap.kind == profile::KEY_TYPES) typed_keys.pop_front(), key_tap.turns = 0;
+        }
+        key_tap.released = !key_tap.released;
+        start();
+    }
+    while (!key_tap.on && !typed_keys.empty()) {
+        key_tap.kind = profile::key_tap(typed_keys.front(), key_tap.x, key_tap.y);
+        const bool turns = key_tap.kind == profile::KEY_TURNS_PAGE;
+        if (key_tap.kind == profile::KEY_NONE || (turns && ++key_tap.turns > 4)) {  // (its page does not come: skipped)
+            typed_keys.pop_front(), key_tap.turns = 0;
+            continue;
+        }
+        key_tap.on = true;
+        key_tap.released = false;
+        start();
+    }
+    if (!key_tap.on || key_tap.released) return false;
+    tx = (u16)std::clamp(key_tap.x, 0, 319);
+    ty = (u16)std::clamp(key_tap.y, 0, 239);
+    return true;
 }
 static std::mutex live_text_m;
 static std::string live_text;  // RECOMP_LIVE's TEXT, typed at the next frame
@@ -561,10 +597,9 @@ static void type_text(const std::string &s) {
         while (j < s.size() && ((u8)s[j] & 0xC0) == 0x80) j++;
         const std::string c = s.substr(i, j - i);
         i = j;
-        int x, y;
         if (c == " ") type_key("space");
-        else if (profile::key(c, x, y)) type_key(c);
-        else if (c.size() == 1 && isupper((u8)c[0]) && profile::key(std::string(1, (char)tolower(c[0])), x, y)) {
+        else if (profile::has_key(c)) type_key(c);
+        else if (c.size() == 1 && isupper((u8)c[0]) && profile::has_key(std::string(1, (char)tolower(c[0])))) {
             type_key("shift");
             type_key(std::string(1, (char)tolower(c[0])));
         }
@@ -1326,17 +1361,7 @@ static void poll_input_devices(u32 &buttons, s16 &cx, s16 &cy, bool &touch, u16 
             tx = (u16)std::clamp(e.tx, 0, 319);
             ty = (u16)std::clamp(e.ty, 0, 239);
         }
-    if (!touch && !key_taps.empty()) {  // typed keys: each tap held 8 frames, then 8 released (the game reads the touch
-        const u64 t = frame_count - key_tap_start;  // screen at 30 fps, less when busy: shorter taps were lost now and then)
-        if (t < 8) {
-            touch = true;
-            tx = (u16)std::clamp(key_taps.front().first, 0, 319);
-            ty = (u16)std::clamp(key_taps.front().second, 0, 239);
-        } else if (t >= 16) {
-            key_taps.pop_front();
-            key_tap_start = frame_count;
-        }
-    }
+    if (!touch) touch = typed_touch(tx, ty);
     if (!touch && frame_count < hud_tap_until) {  // the HUD button (profile: "button tap x y")
         touch = true;
         tx = (u16)std::clamp(hud_tap_x, 0, 319);
@@ -1587,9 +1612,9 @@ void frontend_run() {
                     ev.type == SDL_EVENT_WINDOW_RESTORED)
                     window_hidden = false;
             }
-            int ex, ey;  // Esc while the game's own keyboard is up: its close key, when the profile names one
+            // Esc while the game's own keyboard is up: its close key, when the profile names one
             if (typing && ev.type == SDL_EVENT_KEY_DOWN && ev.key.scancode == SDL_SCANCODE_ESCAPE && !menu::is_open() &&
-                profile::key("escape", ex, ey)) {
+                profile::has_key("escape")) {
                 type_key("escape");
                 continue;
             }
@@ -1717,7 +1742,7 @@ void frontend_run() {
             // system's on-screen one would cover the controls)
             if (const bool want = profile::keyboard_active() && (!TARGET_OS_IOS || SDL_HasKeyboard()); want != typing) {
                 typing = !typing;
-                key_taps.clear();
+                forget_typed_keys();
                 if (typing) SDL_StartTextInput(window);
                 else if (!menu::keyboard_open()) SDL_StopTextInput(window);
             }

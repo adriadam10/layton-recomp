@@ -1,0 +1,42 @@
+# Professor Layton vs. Phoenix Wright: Ace Attorney (Europe). The format is described in runtime/profile.cpp.
+
+# The screen that asks for the player's name (vs1CLoopMenuName). 0x3791e0 points at the table of open screens: 20 bytes
+# each, the object at 8. A menu is the fourth, and its script is at 0x88 in it: the script's global variables at 0x20, the
+# second one being the keyboard's page, and at 0x30 a count of what runs in it: 3 more while a question is over the keys.
+value screen = u32 0x3791e0 > 0x44 > 0
+value page = u32 0x3791e0 > 0x44 > 0x88 > 0x20 > 0xc
+value running = u32 0x3791e0 > 0x44 > 0x88 > 0x30
+keyboard tap 3 when screen == 0x3535cc and running == 9 and page >= 3 and page <= 6
+
+# 3: small letters, 4: capitals locked, 5: capitals and signs, 6: accents
+page value page
+page 3 at 28 185
+page 4 at 20 111 from 3
+page 5 at 25 135 from 3
+page 6 at 74 185
+
+key 1234567890-= at 30 63 step 24 page 3
+key qwertyuiop[] at 41 87 step 24 page 3
+key asdfghjkl;' at 53 111 step 24 page 3
+key zxcvbnm,./ at 65 135 step 24 page 3
+
+key 1234567890-= at 30 63 step 24 page 4
+key QWERTYUIOP{} at 41 87 step 24 page 4
+key ASDFGHJKL;' at 53 111 step 24 page 4
+key ZXCVBNM,./ at 65 135 step 24 page 4
+
+key !@ at 30 63 step 24 page 5
+key hash at 78 63 page 5
+key $%^&*()_+ at 102 63 step 24 page 5
+key QWERTYUIOP{} at 41 87 step 24 page 5
+key ASDFGHJKL:\ at 53 111 step 24 page 5
+key ZXCVBNM,.? at 65 135 step 24 page 5
+
+key àáâäèéêëìíîïò at 17 63 step 24 page 6
+key óôöœùúûüçñßÀÁ at 17 87 step 24 page 6
+key ÃÂÄÈÉÊËÌÍÎÏÒÓ at 17 111 step 24 page 6
+key ÔÖŒÙÚÛÜÇÑ¡¿ªº at 17 135 step 24 page 6
+
+key space at 163 185
+key backspace at 272 185
+key enter at 160 225

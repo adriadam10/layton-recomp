@@ -131,11 +131,18 @@
 //   show <icon> at <x> <y> [when <condition>]
 //   button tap <x> <y> [when <condition>]
 //       What the HUD action button (keyboard E, gamepad left stick click) does: tap the bottom screen there.
-//   keyboard [when <condition>]
-//       When the game's own keyboard is on the bottom screen: the Mac's keyboard then types by tapping its keys.
-//   key <characters | space | backspace | shift | enter | escape> at <x> <y> [step <dx>]
-//       Where the keys are, in bottom-screen pixels (320x240): one named key, or a row of characters <dx> apart.
-//       A letter typed in upper case taps "shift" first; Return taps "enter", Esc "escape" (closing the keyboard).
+//   keyboard [tap <frames>] [when <condition>]
+//       When the game's own keyboard is on the bottom screen: the computer's keyboard then types by tapping its keys.
+//       "tap": for how many of the game's own frames each one is held, and then released (default 4).
+//   key <characters | hash | space | backspace | shift | enter | escape> at <x> <y> [step <dx>] [page <n>]
+//       Where the keys are, in bottom-screen pixels (320x240): one named key ("hash": the character that starts a
+//       comment here), or a row of characters <dx> apart. A letter typed in upper case taps "shift" first, unless a
+//       page has it; Return taps "enter", Esc "escape" (closing the keyboard).
+//   page value <value>
+//   page <n> at <x> <y> [from <m>]
+//       A keyboard with several pages of keys (capitals, accents): the value is the number of the one shown, and page n
+//       is reached by tapping there (from page m only: that one is reached first). A key with a page is tapped once its
+//       page is up; the same character may be in several.
 //   unsaved <save file> <offset> <bits> crc32c <block> <size>
 //       Bits the game sets in its save when a session starts and clears when it saves, which a session that ends
 //       without a save leaves set (Animal Crossing scolds the player for it). With the menu's "Forgive unsaved
@@ -158,6 +165,7 @@
 
 #include "kernel.h"
 #include "loader.h"
+#include "update.h"
 
 // the game's classes (tools/recomp/rtti.py), for symbols
 // from the game's code module (set_game_classes)
@@ -195,7 +203,12 @@ std::vector<Element> elems;
 std::vector<Icon> icon_list;
 std::vector<Button> buttons;
 int keyboard_cond = -2;  // -2: no keyboard
-std::map<std::string, std::pair<int, int>> keys;  // a character (UTF-8) or a named key -> bottom-screen pixel
+struct Key { int x, y, page; };  // bottom-screen pixel; page -1: on all of them
+std::map<std::string, std::vector<Key>> keys;  // a character (UTF-8) or a named key -> where it is
+struct Page { int x, y, from; };  // the key that shows it; from -1: any page has that key
+std::map<int, Page> pages;
+int page_value = -1;
+int tap_hold = 4;
 std::vector<UnsavedMark> marks;
 std::vector<SetRule> set_rules;
 std::vector<Bind> bind_list;
@@ -1034,28 +1047,56 @@ bool parse_line(const std::string &line, std::string &err) {
         return true;
     }
     if (d == "keyboard") {
-        keyboard_cond = when(t, 1, err);
+        s64 frames = 4;
+        const bool tap = t.size() > 1 && t[1] == "tap";
+        if (tap && (t.size() < 3 || !num(t[2], frames) || frames < 1)) {
+            err = "expected 'keyboard [tap <frames>] [when <condition>]'";
+            return false;
+        }
+        tap_hold = (int)frames;
+        keyboard_cond = when(t, tap ? 3 : 1, err);
         return keyboard_cond != -2;
     }
     if (d == "key") {
-        s64 x, y, step = 0;
-        if (t.size() < 5 || t[2] != "at" || !num(t[3], x) || !num(t[4], y) ||
-            (t.size() > 5 && (t.size() != 7 || t[5] != "step" || !num(t[6], step)))) {
-            err = "expected 'key <characters> at <x> <y> [step <dx>]'";
+        s64 x, y, step = 0, page = -1;
+        bool good = t.size() >= 5 && t.size() % 2 && t[2] == "at" && num(t[3], x) && num(t[4], y);
+        for (size_t i = 5; good && i < t.size(); i += 2)
+            good = (t[i] == "step" && num(t[i + 1], step)) || (t[i] == "page" && num(t[i + 1], page));
+        if (!good) {
+            err = "expected 'key <characters> at <x> <y> [step <dx>] [page <n>]'";
             return false;
+        }
+        if (t[1] == "hash") {
+            keys["#"].push_back({(int)x, (int)y, (int)page});
+            return true;
         }
         static const char *named[] = {"space", "backspace", "shift", "enter", "escape"};
         if (std::find(std::begin(named), std::end(named), t[1]) != std::end(named)) {
-            keys[t[1]] = {(int)x, (int)y};
+            keys[t[1]].push_back({(int)x, (int)y, (int)page});
             return true;
         }
         int n = 0;
         for (size_t i = 0; i < t[1].size(); n++) {  // one key per UTF-8 character
             size_t j = i + 1;
             while (j < t[1].size() && ((u8)t[1][j] & 0xC0) == 0x80) j++;
-            keys[t[1].substr(i, j - i)] = {(int)(x + n * step), (int)y};
+            keys[t[1].substr(i, j - i)].push_back({(int)(x + n * step), (int)y, (int)page});
             i = j;
         }
+        return true;
+    }
+    if (d == "page") {
+        s64 n, x, y, from = -1;
+        if (t.size() == 3 && t[1] == "value") {
+            page_value = value_index(t[2]);
+            if (page_value < 0) err = "unknown value " + t[2];
+            return page_value >= 0;
+        }
+        if ((t.size() != 5 && t.size() != 7) || !num(t[1], n) || t[2] != "at" || !num(t[3], x) || !num(t[4], y) ||
+            (t.size() == 7 && (t[5] != "from" || !num(t[6], from) || from == n))) {
+            err = "expected 'page value <value>' or 'page <n> at <x> <y> [from <m>]'";
+            return false;
+        }
+        pages[(int)n] = {(int)x, (int)y, (int)from};
         return true;
     }
     if (d == "unsaved") {
@@ -1130,7 +1171,7 @@ bool load() {
     else {
         char tid[20];
         snprintf(tid, sizeof tid, "%016llx", (unsigned long long)g_game.program_id);
-        for (const auto &p : {g_game.dir + "/profile.txt", std::string(RECOMP_SOURCE_DIR) + "/games/" + tid + "/profile.txt"})
+        for (const auto &p : {g_game.dir + "/profile.txt", update::source_file(std::string("games/") + tid + "/profile.txt")})
             if (FILE *f = fopen(p.c_str(), "r")) {
                 fclose(f);
                 path = p;
@@ -1269,12 +1310,23 @@ bool value_address(int i, u32 &a) {
     return true;
 }
 bool keyboard_active() { return keyboard_cond != -2 && (keyboard_cond == -1 || conds[keyboard_cond].state); }
-bool key(const std::string &k, int &x, int &y) {
-    auto it = keys.find(k);
-    if (it == keys.end()) return false;
-    x = it->second.first;
-    y = it->second.second;
-    return true;
+int tap_frames() { return tap_hold; }
+bool has_key(const std::string &k) { return keys.count(k); }
+KeyTap key_tap(const std::string &k, int &x, int &y) {
+    const auto it = keys.find(k);
+    if (it == keys.end()) return KEY_NONE;
+    s64 shown = -1;
+    if (page_value >= 0 && !value(page_value, shown)) return KEY_NONE;
+    for (const Key &o : it->second)
+        if (o.page < 0 || page_value < 0 || o.page == shown) {
+            x = o.x, y = o.y;
+            return KEY_TYPES;
+        }
+    auto p = pages.find(it->second.front().page);
+    if (p != pages.end() && p->second.from >= 0 && p->second.from != shown) p = pages.find(p->second.from);
+    if (p == pages.end()) return KEY_NONE;
+    x = p->second.x, y = p->second.y;
+    return KEY_TURNS_PAGE;
 }
 const Button *button() {
     for (auto &b : buttons)

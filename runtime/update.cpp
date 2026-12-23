@@ -132,6 +132,10 @@ std::vector<std::string> script(const std::string &name, const std::vector<std::
     return words;
 }
 
+std::string source_file(const std::string &name) {
+    return version().empty() ? RECOMP_SOURCE_DIR "/" + name : utf8(root() / "setup/src" / name);
+}
+
 std::string manifest_file() {
     std::error_code ec;
     const fs::path packaged = root() / "recomplauncher.json";

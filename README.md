@@ -64,6 +64,8 @@ saves (`user/`) and the logs (`logs/`). `--data DIR` moves it all.
 | Swap the screens | Tab | Right stick click |
 | Full screen | F11 | |
 
+When the game asks for your name, just type it: letters, capitals, accents and signs. Backspace deletes and Return accepts.
+
 ## Building from source
 
 It needs clang, CMake, Ninja, Python 3, SDL 3, Vulkan headers, shaderc, FreeType, HarfBuzz and Fontconfig.

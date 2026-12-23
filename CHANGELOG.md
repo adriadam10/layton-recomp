@@ -7,6 +7,7 @@
 - **A start screen**: Play, the settings, your saves and the game's files. The first set-up is done there, without a
   terminal: choose your copy or drop it on the window.
 - **The pause menu (Esc) has the same look**, and works with a controller, the keyboard or the mouse.
+- **Your keyboard types on the game's**: write your name as in any other program, with its capitals, accents and signs.
 - A window for each screen, the other screen in a corner and the game's speed can now be set before playing, in
   RecompLauncher too.
 

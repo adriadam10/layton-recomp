@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "menu.h"
+#include "menu_pages.h"
 #include "settings.h"
 #include "swkbd.h"
 #include "text.h"
@@ -283,7 +284,10 @@ void draw(bool paused) {
     if (!frontend_typing()) typing_since = 0;
     else if (!typing_since) typing_since = SDL_GetTicks();
     if (paused || kb_open) return;
-    if (typing_since && SDL_GetTicks() - typing_since < 5000) return notice("Type with your keyboard   ·   Return confirms", k);
+    if (typing_since && SDL_GetTicks() - typing_since < 5000) {
+        static const std::string typed = (pages::words(), rmenu::T("Type with your keyboard   ·   Return confirms"));
+        return notice(typed, k);
+    }
     // a newer version, and its download's end: said once each, for some seconds
     static Uint64 news_since;
     static update::Step told = update::NONE;

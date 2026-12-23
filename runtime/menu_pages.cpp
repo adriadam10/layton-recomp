@@ -72,6 +72,10 @@ const Phrase kWords[] = {
     {"100% is the 3DS's. Everything follows it, music included.", "100% es la de la 3DS. Todo la sigue, también la música.",
      "100% est celle de la 3DS. Tout la suit, musique comprise.", "100% ist die des 3DS. Alles folgt ihr, auch die Musik.",
      "100% è quella del 3DS. Tutto la segue, anche la musica."},
+    // over the game (overlay.cpp)
+    {"Type with your keyboard   ·   Return confirms", "Escribe con tu teclado   ·   Intro acepta",
+     "Écrivez avec votre clavier   ·   Entrée valide", "Schreibe mit deiner Tastatur   ·   Eingabe bestätigt",
+     "Scrivi con la tua tastiera   ·   Invio conferma"},
     // the set-up's steps (tools/prepare.py)
     {"Copying the game's files", "Copiar los archivos del juego", "Copie des fichiers du jeu", "Spieldateien kopieren", "Copia dei file del gioco"},
     {"Translating the game's code", "Traducir el código", "Traduction du code", "Code übersetzen", "Traduzione del codice"},
@@ -241,10 +245,14 @@ Page clock_page() {
 
 }  // namespace
 
-Look look() {
+void words() {
     static const bool added = (AddPhrases(kWords), true);
     (void)added;
     SetLang(language());
+}
+
+Look look() {
+    words();
     Look l;
     l.title = "Professor Layton vs. Phoenix Wright", l.subtitle = T("Recompiled for PC");
     l.version = "layton-recomp " + (update::version().empty() ? "(dev)" : update::version());

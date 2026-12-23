@@ -86,7 +86,7 @@ def sources_id() -> str:
     h = hashlib.sha256(" ".join(FLAGS).encode())
     for d in ("tools", "games", "runtime"):
         for p in sorted((ROOT / d).rglob("*")):
-            if p.suffix in (".py", ".txt", ".h") and "test" not in p.name and p.name != "update.py":
+            if p.suffix in (".py", ".txt", ".h") and "test" not in p.name and p.name not in ("update.py", "profile.txt"):
                 h.update(str(p.relative_to(ROOT)).encode() + b"\0" + p.read_bytes())
     return h.hexdigest()
 

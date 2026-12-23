@@ -25,6 +25,8 @@ void install();   // puts the new files in place and starts them; it returns onl
 // the version in the package, "" outside one, and its recomplauncher.json
 std::string version();
 std::string manifest_file();
+// a file of the sources: the package brings some of them in setup/src
+std::string source_file(const std::string &name);
 // the command that runs a script of setup/src/tools with the package's Python
 std::vector<std::string> script(const std::string &name, const std::vector<std::string> &args);
 // Runs one: each line it prints goes to line(), which stops it by returning false; idle() likewise, some 60 times a second.
