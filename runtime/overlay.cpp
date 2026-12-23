@@ -285,19 +285,22 @@ void draw(bool paused) {
     else if (!typing_since) typing_since = SDL_GetTicks();
     if (paused || kb_open) return;
     if (typing_since && SDL_GetTicks() - typing_since < 5000) {
-        static const std::string typed = (pages::words(), rmenu::T("Type with your keyboard   ·   Return confirms"));
-        return notice(typed, k);
+        pages::words();
+        return notice(rmenu::T("Type with your keyboard   ·   Return confirms"), k);
     }
     // a newer version, and its download's end: said once each, for some seconds
     static Uint64 news_since;
     static update::Step told = update::NONE;
     const update::State news = update::state();
     if (news.step != told) told = news.step, news_since = SDL_GetTicks();
-    const char *what = told == update::AVAILABLE ? " is out   ·   Esc to update"
-                       : told == update::READY   ? " is downloaded   ·   Esc to install it"
-                       : told == update::FAILED  ? " could not be installed   ·   Esc to see why"
+    const char *what = told == update::AVAILABLE ? "Version {} is out   ·   Esc to update"
+                       : told == update::READY   ? "Version {} is downloaded   ·   Esc to install it"
+                       : told == update::FAILED  ? "Version {} could not be installed   ·   Esc to see why"
                                                  : nullptr;
-    if (what && SDL_GetTicks() - news_since < 8000) notice("Version " + news.tag.substr(news.tag.starts_with('v')) + what, k);
+    if (what && SDL_GetTicks() - news_since < 8000) {
+        pages::words();
+        notice(rmenu::T(what, news.tag.substr(news.tag.starts_with('v'))), k);
+    }
 }
 
 }  // namespace overlay
