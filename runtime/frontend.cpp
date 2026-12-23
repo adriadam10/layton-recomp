@@ -28,6 +28,7 @@
 #include "hud.h"
 #include "onescreen.h"
 #include "profile.h"
+#include "host/script.h"
 #include "menu.h"
 #include "services/services.h"
 #include "settings.h"
@@ -1048,7 +1049,8 @@ struct ScriptEntry { u64 frame, dur; u32 buttons; int cx, cy, tx = -1, ty = -1; 
 // host keys for testing the menu: "frame:KEY_<SDL key name>" (KEY_Escape, KEY_Down, KEY_Return...), typed text
 // ("frame:TEXT_<text>", for the software keyboard, or taps on the game's own keyboard from the profile's keys), the mouse in layout coordinates: "frame:MOUSE_DOWN@x/y"
 // (also MOUSE_MOVE, MOUSE_UP) and "frame:MOUSE_WHEEL@x/y/dy", and fingers in window points for the touch controls:
-// "frame:TOUCH_DOWN@x/y/finger" (also TOUCH_MOVE, TOUCH_UP; finger 0 when left out)
+// "frame:TOUCH_DOWN@x/y/finger" (also TOUCH_MOVE, TOUCH_UP; finger 0 when left out). "frame:PAD_<SDL button name>" presses a
+// button of a virtual gamepad (PAD_guide, PAD_dpdown, PAD_a...)
 struct ScriptKey {
     u64 frame;
     SDL_Scancode key;
@@ -1056,6 +1058,7 @@ struct ScriptKey {
     float x = 0, y = 0, wheel = 0;  // (wheel: the finger for TOUCH_)
     std::string text;
     SDL_EventType finger = (SDL_EventType)0;
+    std::string pad;
 };
 static std::vector<ScriptKey> script_keys;
 static std::vector<ScriptEntry> script;
@@ -1075,6 +1078,10 @@ static void parse_script() {
         std::string n = names;
         if (n.rfind("KEY_", 0) == 0) {
             script_keys.push_back({f, SDL_GetScancodeFromName(n.c_str() + 4)});
+            continue;
+        }
+        if (n.rfind("PAD_", 0) == 0) {
+            script_keys.push_back({f, SDL_SCANCODE_UNKNOWN, (SDL_EventType)0, 0, 0, 0, "", (SDL_EventType)0, n.substr(4)});
             continue;
         }
         if (n.rfind("TEXT_", 0) == 0) {
@@ -1502,8 +1509,12 @@ void frontend_run() {
             }
             live_keys.clear();
         }
+        static rmenu::VirtualPad test_pad;
+        test_pad.Frame();
         for (auto &k : script_keys)
-            if (k.frame == frame_count && k.finger) {
+            if (k.frame == frame_count && !k.pad.empty()) {
+                test_pad.Press(k.pad);
+            } else if (k.frame == frame_count && k.finger) {
                 int ww, wh;
                 SDL_GetWindowSize(window, &ww, &wh);
                 SDL_Event fe{};
