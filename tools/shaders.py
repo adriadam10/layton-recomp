@@ -86,6 +86,10 @@ class Translator:
     def __init__(self, p: Program) -> None:
         self.p = p
         self.inputs: set[int] = set()
+        # components that may hold an infinity (register, 0-3): only what comes from a reciprocal or an inverse square
+        # root. Attributes and constants are positions, colours and matrices: finite, and so are their products and sums
+        self.infinite: set[tuple[int, int]] = set()
+        self.branches = 0  # ifs around the instruction being translated
 
     def operand(self, reg: int, index: int, d: int, source: int) -> str:
         shift = (5, 14, 23)[source]
@@ -103,6 +107,25 @@ class Translator:
         value = base + "." + "".join("xyzw"[d >> shift + 6 - 2 * c & 3] for c in range(4))
         return f"(-{value})" if d >> shift - 1 & 1 else value
 
+    def may_be_infinite(self, reg: int, d: int, source: int) -> list[bool]:
+        """Of an operand's four components."""
+        shift = (5, 14, 23)[source]
+        return [(reg, d >> shift + 6 - 2 * c & 3) in self.infinite for c in range(4)]
+
+    def mark(self, to: int, mask: int, value: list[bool]) -> None:
+        """Note which components a write to a temporary register (from 0x10 on) leaves maybe infinite."""
+        for c in range(4):
+            if mask & 8 >> c and to >= 0x10:
+                if value[c]:
+                    self.infinite.add((to, c))
+                elif not self.branches:
+                    self.infinite.discard((to, c))
+
+    @staticmethod
+    def product(a: str, b: str, infinite: list[bool]) -> str:
+        """The console's 0 * infinity is 0 (mul); where neither operand can be infinite, a plain product is the same."""
+        return f"mul({a}, {b})" if any(infinite) else f"({a} * {b})"
+
     @staticmethod
     def write(reg: int, mask: int, value: str) -> str:
         names = "".join(c for i, c in enumerate("xyzw") if mask & 8 >> i)
@@ -115,35 +138,51 @@ class Translator:
         op = w >> 26
         if op >= 0x30:  # mad (0x38 up) and madi, with the constant as second or third operand
             d, index = self.p.descriptors[w & 0x1F], w >> 22 & 3
-            a = self.operand(w >> 17 & 0x1F, 0, d, 0)
+            ra, to = w >> 17 & 0x1F, w >> 24 & 0x1F
+            a = self.operand(ra, 0, d, 0)
             if op >= 0x38:
-                b, c = self.operand(w >> 10 & 0x7F, index, d, 1), self.operand(w >> 5 & 0x1F, 0, d, 2)
+                rb, rc = w >> 10 & 0x7F, w >> 5 & 0x1F
+                b, c = self.operand(rb, index, d, 1), self.operand(rc, 0, d, 2)
             else:
-                b, c = self.operand(w >> 12 & 0x1F, 0, d, 1), self.operand(w >> 5 & 0x7F, index, d, 2)
-            return self.write(w >> 24 & 0x1F, d, f"mul({a}, {b}) + {c}")
+                rb, rc = w >> 12 & 0x1F, w >> 5 & 0x7F
+                b, c = self.operand(rb, 0, d, 1), self.operand(rc, index, d, 2)
+            either = [x or y for x, y in zip(self.may_be_infinite(ra, d, 0), self.may_be_infinite(rb, d, 1))]
+            self.mark(to, d, [x or y for x, y in zip(either, self.may_be_infinite(rc, d, 2))])
+            used = [x and bool(d & 8 >> i) for i, x in enumerate(either)]
+            return self.write(to, d, f"{self.product(a, b, used)} + {c}")
         d, index, to = self.p.descriptors[w & 0x7F], w >> 19 & 3, w >> 21 & 0x1F
         if op in (0x18, 0x19, 0x1A, 0x1B):  # the forms with the constant as second operand
-            a, b = self.operand(w >> 14 & 0x1F, 0, d, 0), self.operand(w >> 7 & 0x7F, index, d, 1)
+            ra, rb = w >> 14 & 0x1F, w >> 7 & 0x7F
+            a, b = self.operand(ra, 0, d, 0), self.operand(rb, index, d, 1)
         else:
-            a, b = self.operand(w >> 12 & 0x7F, index, d, 0), self.operand(w >> 7 & 0x1F, 0, d, 1)
+            ra, rb = w >> 12 & 0x7F, w >> 7 & 0x1F
+            a, b = self.operand(ra, index, d, 0), self.operand(rb, 0, d, 1)
         if op in (0x2E, 0x2F):  # cmp
             x, y = COMPARE[w >> 24 & 7], COMPARE[w >> 21 & 7]
             return f"cc = bvec2(({a}).x {x} ({b}).x, ({a}).y {y} ({b}).y);"
         if op == 0x12:  # mova
             return " ".join(f"a.{c} = int(({a}).{c});" for i, c in enumerate("xy") if d & 8 >> i)
+        first = self.may_be_infinite(ra, d, 0)
+        either = [x or y for x, y in zip(first, self.may_be_infinite(rb, d, 1))]
+        if op in (0x01, 0x02, 0x03, 0x18):  # dot products: every component of the result comes from all of them
+            product = self.product(a, b, either)
+            self.mark(to, d, [any(either)] * 4)
+        else:
+            product = self.product(a, b, [x and bool(d & 8 >> i) for i, x in enumerate(either)])
+            self.mark(to, d, [True] * 4 if op in (0x0E, 0x0F) else first if op in (0x0B, 0x13) else either)
         value = {
             0x00: f"{a} + {b}",
-            0x01: f"vec4(sum3(mul({a}, {b})))",
-            0x02: f"vec4(sum4(mul({a}, {b})))",
-            0x03: f"vec4(sum3(mul({a}, {b})) + ({b}).w)",
-            0x08: f"mul({a}, {b})",
+            0x01: f"vec4(sum3({product}))",
+            0x02: f"vec4(sum4({product}))",
+            0x03: f"vec4(sum3({product}) + ({b}).w)",
+            0x08: product,
             0x0B: f"floor({a})",
             0x0C: f"mix({b}, {a}, greaterThan({a}, {b}))",
             0x0D: f"mix({b}, {a}, lessThan({a}, {b}))",
             0x0E: f"vec4(1.0 / ({a}).x)",
             0x0F: f"vec4(inversesqrt(({a}).x))",
             0x13: a,
-            0x18: f"vec4(sum3(mul({a}, {b})) + ({b}).w)",
+            0x18: f"vec4(sum3({product}) + ({b}).w)",
         }.get(op)
         if value is None:
             raise ValueError(f"{self.p.name}: instruction {op:#x} not translated")
@@ -163,11 +202,13 @@ class Translator:
                 break
             if op == 0x28:  # if on the condition codes
                 lines.append(f"{indent}if ({self.condition(w)}) {{")
+                self.branches += 1
                 lines += self.block(pc + 1, dest, indent + "    ")
                 if count:
                     lines.append(f"{indent}}} else {{")
                     lines += self.block(dest, dest + count, indent + "    ")
                 lines.append(f"{indent}}}")
+                self.branches -= 1
                 pc = dest + count
                 continue
             if op != 0x21 and (code := self.arithmetic(w)):  # 0x21: nop
