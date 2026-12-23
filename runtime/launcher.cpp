@@ -26,6 +26,7 @@ void run(const std::string &data, bool straight) {
     rmenu::App app;
     app.id = "layton-recomp";
     app.look = pages::look();
+    app.icon = rmenu::AppIcon();
     app.manifest = update::manifest_file(), app.settings = pages::settings_file();
     app.game_folder = data + "/game", app.log_folder = data + "/logs";
     app.fullscreen = g_settings.fullscreen;

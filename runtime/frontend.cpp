@@ -28,6 +28,7 @@
 #include "hud.h"
 #include "onescreen.h"
 #include "profile.h"
+#include "host/icon.h"
 #include "host/script.h"
 #include "menu.h"
 #include "services/services.h"
@@ -232,6 +233,7 @@ void frontend_init() {
     window = SDL_CreateWindow(g_game.name.c_str(), layouts[layout].w * scale, layouts[layout].h * scale,
                               SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (TARGET_OS_IOS ? SDL_WINDOW_FULLSCREEN : 0));
     if (!window) FATAL("SDL_CreateWindow: %s\n", SDL_GetError());
+    rmenu::SetWindowIcon(window, rmenu::AppIcon());
     restore_geometry(window, g_settings.geom);
     renderer = SDL_CreateRenderer(window, nullptr);
     if (!renderer) FATAL("SDL_CreateRenderer: %s\n", SDL_GetError());
@@ -278,6 +280,7 @@ void frontend_set_split(bool on) {
             LOG("frontend: cannot open the second window: %s\n", SDL_GetError());
             return;
         }
+        rmenu::SetWindowIcon(window2, rmenu::AppIcon());
         renderer2 = SDL_CreateRenderer(window2, nullptr);
         SDL_SetRenderVSync(renderer2, vsync);
         SDL_SetRenderLogicalPresentation(renderer2, 320, 240, SDL_LOGICAL_PRESENTATION_LETTERBOX);

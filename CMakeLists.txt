@@ -48,6 +48,7 @@ add_subdirectory(${RECOMP_MENU_DIR} recomp-menu)
 set(APP layton-recomp)
 add_executable(${APP} ${RT_SRC})
 target_include_directories(${APP} PRIVATE runtime)
+recomp_menu_icon(${APP} packaging/icon.png)
 if(EXISTS ${GEN}/table.c AND NOT WIN32)
   file(GLOB GEN_SRC CONFIGURE_DEPENDS ${GEN}/*.c)
   add_library(layton MODULE ${GEN_SRC})  # its runtime symbols (g_mem, rt_dispatch...) are the program's

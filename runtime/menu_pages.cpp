@@ -155,10 +155,12 @@ const Phrase kWords[] = {
 
 constexpr uint32_t kGold = 0xFFDCA443, kInk = 0xFF2A1C13;
 
-void piece(kit::Ui &u, float x, float y, float s, uint32_t c) {  // the logo's puzzle piece
-    u.RectFill(x, y, x + s, y + s, c, 6);
-    u.Disc(x + s * .5f, y - s * .18f, s * .2f, c);
-    u.Disc(x + s * 1.18f, y + s * .5f, s * .2f, c);
+void piece(kit::Ui &u, float x, float y, float s, uint32_t c) {  // the puzzle piece of packaging/icon.svg, for the background
+    u.RectFill(x, y, x + s, y + s, c, 0);
+    u.Disc(x + s * .5f, y - s * .21f, s * .22f, c);
+    u.RectFill(x + s * .385f, y - s * .1f, x + s * .615f, y + 1, c, 0);
+    u.Disc(x + s * 1.21f, y + s * .5f, s * .22f, c);
+    u.RectFill(x + s - 1, y + s * .385f, x + s * 1.1f, y + s * .615f, c, 0);
 }
 
 std::string bare(const std::string &tag) { return tag.substr(tag.starts_with('v')); }
@@ -250,12 +252,6 @@ Look look() {
     l.backdrop = [](kit::Ui &u) {
         piece(u, u.W() - 700, 330, 460, 0xFF35261A);
         piece(u, u.W() - 150, 760, 460, 0xFF2F2117);
-    };
-    l.mark = [](kit::Ui &u, float x, float y, float size) {
-        const float k = size / 116;
-        u.RectFill(x, y, x + size, y + size, kInk, 24 * k);
-        u.RectLine(x + 5 * k, y + 5 * k, x + 111 * k, y + 111 * k, kGold, 20 * k, 3 * k);
-        piece(u, x + 30 * k, y + 46 * k, 44 * k, kGold);
     };
     return l;
 }
