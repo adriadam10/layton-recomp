@@ -29,6 +29,7 @@ struct Host {
     double avg_queued = 0;
     float ratio = 1.0f;
     float volume = 1.0f;
+    int cuts = 0, lowest = 1 << 30;  // for the [stats] line, since the last one
     FILE *dump = nullptr;
     u32 dump_bytes = 0;
     u32 dump_since_header = 0;
@@ -62,6 +63,14 @@ int host_queued() {
     return h.stream ? SDL_GetAudioStreamQueued(h.stream) / 4 : -1;
 }
 
+HostStats host_stats() {
+    Host &h = host();
+    std::lock_guard lk(h.lock);
+    const HostStats s{h.cuts, h.lowest == 1 << 30 ? -1 : h.lowest * 1000 / kSampleRate};
+    h.cuts = 0, h.lowest = 1 << 30;
+    return s;
+}
+
 void host_output(const Sample *samples, size_t n) {
     Host &h = host();
     std::lock_guard lk(h.lock);
@@ -83,7 +92,9 @@ void host_output(const Sample *samples, size_t n) {
         // Underrun (the DSP stopped, or the producer stalled): pause and rebuild the cushion.
         SDL_PauseAudioStreamDevice(h.stream);
         h.playing = false;
+        h.cuts++;
     }
+    if (h.playing) h.lowest = std::min(h.lowest, queued);
     if (queued > kMaxQueued) return;  // the device stalled; drop rather than add latency
     SDL_PutAudioStreamData(h.stream, samples, (int)(n * 4));
     queued += (int)n;

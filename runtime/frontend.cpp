@@ -21,6 +21,7 @@
 
 #include "aim.h"
 #include "freecam.h"
+#include "audio/host.h"
 #include "audio_iface.h"
 #include "kernel.h"
 #include "loader.h"
@@ -105,6 +106,12 @@ struct UiTimes {
     double get, get_max, present, present_max;
     int frames, vsynced;
 } ui_times;
+// Whether the window's display refreshes at least as often as the game draws (59.8 times a second at normal speed): waiting
+// for a slower one (a 50 Hz television, a handheld at 40 Hz) would slow the game down to it.
+static bool display_keeps_up(SDL_Window *w) {
+    const SDL_DisplayMode *mode = w ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(w)) : nullptr;
+    return !mode || mode->refresh_rate <= 0 || mode->refresh_rate > 59.8f * (float)g_settings.speed / 100 - 1;
+}
 static void present_renderer(SDL_Renderer *r) {
     const auto t0 = std::chrono::steady_clock::now();
     SDL_RenderPresent(r);
@@ -1661,7 +1668,8 @@ void frontend_run() {
         frame = nanoseconds(16715000ll * 100 / g_settings.speed);
         kernel::set_clock_speed((u32)g_settings.speed);
         if (const int v = g_settings.speed <= 100 && !det && !getenv("RECOMP_NOVSYNC") && !window_hidden &&
-                          steady_clock::now() >= vsync_held_until;
+                          steady_clock::now() >= vsync_held_until && display_keeps_up(window) &&
+                          (!window2 || display_keeps_up(window2));
             v != vsync) {
             vsync = v;
             vsync_on_since = steady_clock::now();
@@ -1757,6 +1765,8 @@ void frontend_run() {
                             u.get / u.frames, u.get_max, u.present / u.frames, u.present_max, u.vsynced, u.frames);
                         ui_times = {};
                     }
+                    if (const auto a = audio::hle::host_stats(); a.lowest_ms >= 0 || a.cuts)
+                        LOG("[stats] sound: %d cuts, never less than %d ms waiting\n", a.cuts, a.lowest_ms);
                     {
                         const std::string th = platform::thread_cpu_report(span);
                         if (!th.empty()) LOG("[stats] CPU ms/s: %s\n", th.c_str());
