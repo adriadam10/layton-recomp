@@ -26,6 +26,8 @@
 | `census/glup.py` | Who calls some functions, level by level, upwards |
 | `census/ipc_census.py` | System calls and service commands the game uses, against those the runtime has: `uv run --no-project --with capstone python tools/census/ipc_census.py DATA runtime` |
 | `census/l5.py` | Opens `vs1.fa` and its packages: counts formats and shaders, or extracts the ones asked for |
+| `census/memchain.py` | Pointer chains from the program's data to an address, the same in several memory snapshots, for a profile's values |
+| `census/scripttext.py` | Which of the game's scripts hold a text: `python3 tools/census/scripttext.py DATA PATTERN` |
 | `census/picacensus.py` | Functions that build GPU commands |
 | `census/renderapi.py` | Methods of the engine's drawing object and the fields they touch |
 | `census/state.py` | Which drawing state the engine sets and from where, to see what the renderer does not read: `python3 tools/census/state.py DATA generated/layton/funcs.txt` |
