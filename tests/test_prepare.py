@@ -48,7 +48,7 @@ class WrongCopy(unittest.TestCase):
         self.refused(b"hello" * 200, "not a 3DS game file")
 
     def test_another_title(self):
-        self.refused(cci(0x0004000000030100), "0004000000030100")
+        self.refused(cci(0x0004000000030100), "another region")
 
     def test_encrypted(self):
         self.refused(cci(TITLE, flags=0), "encrypted")

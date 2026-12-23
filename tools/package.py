@@ -6,7 +6,7 @@ The player has no compiler, so setup/ carries Python and zig (pinned by sha256) 
 needs. Nothing of the game goes in: check_no_game() stops on it.
 
 Usage: python3 tools/package.py PROGRAM VERSION OUT [--system linux|windows] [--downloads DIR]
-Layout: AppRun, recomplauncher.json, usr/bin/layton-recomp, setup/{VERSION,python,zig,src}; on Windows, layton-recomp.exe at the
+Layout: AppRun, recomplauncher.json, licences/, usr/bin/layton-recomp, setup/{VERSION,python,zig,src}; on Windows, layton-recomp.exe at the
 top and its import library in setup/. packaging/build.sh runs this, with LLVM_MINGW set for Windows."""
 
 import argparse
@@ -49,6 +49,8 @@ PINS = {
 }
 SOURCES = ["tools/prepare.py", "tools/update.py", "tools/extract.py", "tools/ctrcrypto.py", "tools/shaders.py", "tools/census/l5.py"]
 SOURCES += ["tools/recomp/*.py", "games/*/*.txt", "runtime/cpu.h"]
+# what asks for its whole text in the package (packaging/THIRD_PARTY_NOTICES.txt), in third_party/recomp-menu
+LICENCES = {"recomp-menu.txt": "LICENSE", "imgui.txt": "third_party/imgui/LICENSE.txt", "Nunito.txt": "fonts/LICENSE-Nunito.txt"}
 # zig's parts for other systems, and Python's that nothing here imports
 ZIG_DROP = ["doc", "lib/docs", "lib/build-web", "lib/init", "lib/libcxx", "lib/libcxxabi", "lib/libtsan"]
 ZIG_DROP += [f"lib/libc/{x}" for x in ("darwin", "freebsd", "netbsd", "openbsd", "musl", "wasi")]
@@ -182,6 +184,9 @@ def main() -> None:
             shutil.copy2(p, to)
     for p in ("LICENSE", "packaging/THIRD_PARTY_NOTICES.txt", "packaging/recomplauncher.json"):
         shutil.copy2(ROOT / p, app)
+    (app / "licences").mkdir()
+    for name, p in LICENCES.items():
+        shutil.copy2(ROOT / "third_party/recomp-menu" / p, app / "licences" / name)
     made = finish_windows(app, a.program.parent / "liblayton-recomp.dll.a") if windows else finish_linux(app, a.downloads)
     for p in made:
         print(f"{p.name}: {p.stat().st_size >> 20} MB")

@@ -3,6 +3,7 @@
 
 void frontend_init();
 void frontend_run();  // the host main thread's loop (window, input, GPU, presentation)
+extern bool g_player;  // started as a player does, not on an extracted game (main.cpp)
 
 // 3DS buttons (the HID pad state's bits)
 enum : uint32_t {

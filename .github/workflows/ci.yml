@@ -36,7 +36,10 @@ jobs:
       matrix:
         system: [linux, windows]
     steps:
+      - run: apt-get update -qq && apt-get install -qq -y --no-install-recommends ca-certificates git > /dev/null  # for the submodule
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: ./.github/actions/package
         with:
           system: ${{ matrix.system }}

@@ -45,7 +45,7 @@ struct SaveBackup {
 };
 std::vector<SaveBackup> save_backups();  // newest first
 bool save_exists();
-std::string save_summary();               // "18 KB, written 27 Oct 19:04" or "no save yet"
+time_t save_time();                       // when the game last wrote it (0: there is none)
 bool save_backup_now(const std::string &suffix = "");
 bool save_restore(const SaveBackup &b);   // backs up the current save first; the game must be restarted
 bool save_delete_current();               // backs it up first; the game must be restarted

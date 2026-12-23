@@ -5,6 +5,7 @@
 #include "../kernel.h"
 
 namespace kernel {
+int cfg_language();  // the game's, as the 3DS numbers them: the setting, else the system's
 void register_apt();
 void register_fs();
 void register_cfg();

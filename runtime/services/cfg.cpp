@@ -11,7 +11,7 @@
 
 namespace kernel {
 
-static int cfg_language() {
+int cfg_language() {
     // 0 JP, 1 EN, 2 FR, 3 DE, 4 IT, 5 ES, 6 ZH, 7 KO, 8 NL, 9 PT, 10 RU, 11 TW
     if (const char *l = getenv("RECOMP_LANGUAGE")) return atoi(l);
     if (g_settings.language) return g_settings.language;

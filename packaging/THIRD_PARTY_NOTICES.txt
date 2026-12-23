@@ -2,6 +2,9 @@ layton-recomp is under the EUPL-1.2 (LICENSE). Its package also carries, each un
 
   nathsou/3dsrecomp      EUPL-1.2     the base of the runtime and the recompiler
   picanative             MIT          the meaning of the vertex shader instructions (tools/shaders.py)
+  recomp-menu            MIT          in the program: licences/recomp-menu.txt. Its look and widgets come from MKWMP, by anarqz (MIT)
+  Dear ImGui             MIT          in the program: licences/imgui.txt
+  Nunito                 SIL Open Font License 1.1   in the program: licences/Nunito.txt
   SDL 3                  zlib         in the program
   shaderc, glslang, SPIRV-Tools, SPIRV-Headers   Apache-2.0, BSD-3-Clause, MIT   in the program
   VulkanMemoryAllocator  MIT          in the program

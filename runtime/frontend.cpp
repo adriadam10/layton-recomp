@@ -168,8 +168,7 @@ static void store_geometry(SDL_Window *w) {
     SDL_GetWindowPosition(w, &g[0], &g[1]);
     SDL_GetWindowSize(w, &g[2], &g[3]);
 }
-int frontend_layout_count() { return touch::enabled() ? kLayouts : kLayouts - 1; }
-const char *frontend_layout_name(int l) { return layouts[std::clamp(l, 0, kLayouts - 1)].name; }
+static int frontend_layout_count() { return touch::enabled() ? kLayouts : kLayouts - 1; }
 
 static std::mutex gpu_m;
 static std::condition_variable gpu_cv;
@@ -317,7 +316,14 @@ extern char **g_argv;
     const std::string why = exe.empty() ? "where the program is is not known" : platform::become(exe, g_argv);
     FATAL("cannot restart: %s\n", why.c_str());
 }
-void frontend_restart(const std::string &program) {
+void frontend_restart(const std::string &program, bool play) {
+    static char option[] = "--play";
+    static std::vector<char *> args;
+    for (char **a = g_argv; *a; a++)
+        if (strcmp(*a, option)) args.push_back(*a);
+    if (play && window) args.push_back(option);  // (asked by the launcher, it is the launcher that comes back)
+    args.push_back(nullptr);
+    g_argv = args.data();
     relaunch("Open the app again to restart the game.", program);
 }
 void frontend_quit() {
@@ -1735,7 +1741,7 @@ void frontend_run() {
                 update_shared_page_time();
                 next_time = now + seconds(1);
                 static u64 last_game_frames;
-                menu::set_fps((float)(game_frames - last_game_frames));
+                overlay::set_fps((float)(game_frames - last_game_frames));
                 last_game_frames = game_frames;
                 static u64 last_frames, last_lists, last_ns, last_xfers;
                 static int sec;

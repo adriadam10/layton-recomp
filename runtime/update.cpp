@@ -2,7 +2,7 @@
 //   AppImage  the new one is renamed over $APPIMAGE: the running one keeps its own file.
 //   folder    (.tar.xz, .zip) each top entry of the new package takes the place of the one there, which goes to
 //             update/old: Windows lets a running program be renamed, not removed. If one fails, all go back.
-// The new program then finds a game built by another version, and builds it again (rebuild) before playing.
+// The new program then finds a game built by another version, and its launcher builds it again (launcher.cpp) before playing.
 #include "update.h"
 
 #include <SDL3/SDL.h>
@@ -19,7 +19,6 @@
 #include "platform.h"
 #include "rt.h"
 #include "settings.h"
-#include "text.h"
 
 namespace fs = std::filesystem;
 
@@ -123,7 +122,21 @@ std::string swap_folder(const fs::path &from) {
 }
 }  // namespace
 
-std::string setup_folder() { return utf8(root() / "setup"); }
+std::vector<std::string> script(const std::string &name, const std::vector<std::string> &args) {
+    std::vector<std::string> words{utf8(root() / "setup" / kPython), "-Es", "-Xutf8", utf8(root() / "setup/src/tools" / name)};
+    if (version().empty()) {  // in a source tree: the system's Python and compiler
+        words = {"python3", RECOMP_SOURCE_DIR "/tools/" + name};
+        if (name == "prepare.py") words.insert(words.end(), {"--program", platform::exe_path(), "--cc", "clang"});
+    }
+    words.insert(words.end(), args.begin(), args.end());
+    return words;
+}
+
+std::string manifest_file() {
+    std::error_code ec;
+    const fs::path packaged = root() / "recomplauncher.json";
+    return fs::exists(packaged, ec) ? utf8(packaged) : RECOMP_SOURCE_DIR "/packaging/recomplauncher.json";
+}
 
 std::string version() {
     static const std::string v = [] {
@@ -143,8 +156,7 @@ State state() {
 
 bool run_script(const std::string &script, const std::vector<std::string> &args, const std::function<bool(const std::string &)> &line,
                 const std::function<bool()> &idle) {
-    std::vector<std::string> words{utf8(root() / "setup" / kPython), "-Es", "-Xutf8", utf8(root() / "setup/src/tools" / script)};
-    words.insert(words.end(), args.begin(), args.end());
+    const std::vector<std::string> words = update::script(script, args);
     std::vector<const char *> argv;
     for (const auto &w : words) argv.push_back(w.c_str());
     argv.push_back(nullptr);
@@ -231,51 +243,4 @@ void tick() {
     if (s.step == READY) install();
 }
 
-void rebuild(const std::string &data) {
-    if (!SDL_Init(SDL_INIT_VIDEO)) FATAL("SDL_Init: %s\n", SDL_GetError());
-    SDL_Window *w = nullptr;
-    SDL_Renderer *r = nullptr;
-    if (!SDL_CreateWindowAndRenderer("layton-recomp", 640, 200, SDL_WINDOW_HIGH_PIXEL_DENSITY, &w, &r))
-        FATAL("SDL_CreateWindowAndRenderer: %s\n", SDL_GetError());
-    LOG("update: building the game again for version %s\n", version().c_str());
-    float done = 0;
-    bool closed = false;
-    std::string last;
-    const auto write = [&](const std::string &s, float px, float y, bool bold) {
-        const text::Texture t = text::render(r, s, px, {235, 236, 240, 255}, bold);
-        if (!t.tex) return;
-        int ow = 0;
-        SDL_GetCurrentRenderOutputSize(r, &ow, nullptr);
-        const SDL_FRect at{std::floor((ow - t.w) / 2.0f), y, (float)t.w, (float)t.h};
-        SDL_RenderTexture(r, t.tex, nullptr, &at);
-        SDL_DestroyTexture(t.tex);
-    };
-    const bool ok = run_script(
-        "prepare.py", {"--data", data},
-        [&](const std::string &line) {
-            if (line.starts_with("progress ")) done = std::clamp(strtof(line.c_str() + 9, nullptr), 0.0f, 1.0f);
-            else if (!line.empty()) last += line + "\n";
-            return true;
-        },
-        [&] {
-            for (SDL_Event ev; SDL_PollEvent(&ev);) closed |= ev.type == SDL_EVENT_QUIT;
-            const float k = SDL_GetWindowPixelDensity(w);
-            SDL_SetRenderDrawColor(r, 20, 22, 30, 255);
-            SDL_RenderClear(r);
-            write("Getting the game ready for version " + version(), 20 * k, 38 * k, true);
-            write("A few minutes, only after an update. Your saves stay as they are.", 14 * k, 74 * k, false);
-            const SDL_FRect whole{40 * k, 124 * k, 560 * k, 14 * k}, part{40 * k, 124 * k, 560 * k * done, 14 * k};
-            SDL_SetRenderDrawColor(r, 58, 62, 76, 255);
-            SDL_RenderFillRect(r, &whole);
-            SDL_SetRenderDrawColor(r, 255, 205, 64, 255);
-            SDL_RenderFillRect(r, &part);
-            write(std::to_string((int)(done * 100)) + "%", 14 * k, 150 * k, false);
-            SDL_RenderPresent(r);
-            return !closed;
-        });
-    SDL_DestroyRenderer(r);
-    SDL_DestroyWindow(w);
-    if (closed) rt_exit(0);  // (the next start begins it again)
-    if (!ok) FATAL("%s\n", last.empty() ? "The game could not be built." : last.c_str());
-}
 }  // namespace update

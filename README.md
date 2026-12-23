@@ -41,21 +41,14 @@ builds the game on your PC, once per release; you install no compiler or anythin
 Play. The launcher brings the updates and keeps your saves.
 
 **On its own**: download the file for your system from the
-[releases](https://github.com/adriadam10/layton-recomp/releases). `--prepare` is needed once; after it, open the program to
-play. When a new version is out it tells you, and the menu (Esc) updates it, keeping your saves. On Linux, with the AppImage:
+[releases](https://github.com/adriadam10/layton-recomp/releases) and open it: the AppImage on Linux (allow it to run as a
+program first), or `layton-recomp.exe` in the unpacked `.zip` on Windows. The first time, choose your copy or drop it on the
+window; when the game is ready, press Play. When a new version is out it tells you and updates itself, keeping your saves.
 
-```sh
-chmod +x layton-recomp-*.AppImage
-./layton-recomp-*.AppImage --prepare --game=/path/to/your/copy.3ds
-./layton-recomp-*.AppImage
-```
-
-On Windows, unpack the `.zip` and, in a terminal in its folder:
-
-```bat
-start /wait layton-recomp.exe --prepare --game=C:\path\to\your\copy.3ds
-layton-recomp.exe
-```
+**Version 1.0.1 and older have no start screen**: set the game up once from a terminal, with
+`./layton-recomp-*.AppImage --prepare --game=/path/to/your/copy.3ds` or, on Windows,
+`start /wait layton-recomp.exe --prepare --game=C:\path\to\your\copy.3ds`, and then open the program. Newer ones can still be set
+up that way, and `--play` skips the start screen.
 
 Everything it writes goes to `~/.local/share/layton-recomp`, or `%LOCALAPPDATA%\layton-recomp` on Windows: the game, your
 saves (`user/`) and the logs (`logs/`). `--data DIR` moves it all.
@@ -76,6 +69,7 @@ saves (`user/`) and the logs (`logs/`). `--data DIR` moves it all.
 It needs clang, CMake, Ninja, Python 3, SDL 3, Vulkan headers, shaderc, FreeType, HarfBuzz and Fontconfig.
 
 ```sh
+git submodule update --init                               # recomp-menu, the start screen and the pause menu
 cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
 ninja -C build                                            # the program: nothing of the game in it
 python3 tools/extract.py game/CTR-P-AVSZ.3ds data/layton
@@ -102,7 +96,8 @@ Never in git: `game/` (your copy), `data/` (extracted), `generated/` (translated
 
 [EUPL-1.2](LICENSE). It is built on [nathsou/3dsrecomp](https://github.com/nathsou/3dsrecomp) (EUPL-1.2, from commit
 `1649de2`), whose recompiler and runtime this uses, without its emulated GPU. The meaning of the vertex shader
-instructions follows [picanative](https://github.com/zeranemesis/picanative) (MIT). `third_party/` has VulkanMemoryAllocator
-(MIT) and xxHash (BSD-2-Clause). Written with the help of AI tools.
+instructions follows [picanative](https://github.com/zeranemesis/picanative) (MIT). The start screen
+and the pause menu are [recomp-menu](https://github.com/adriadam10/recomp-menu) (MIT). `third_party/` has it,
+VulkanMemoryAllocator (MIT) and xxHash (BSD-2-Clause). Written with the help of AI tools.
 
 Not affiliated with Nintendo, LEVEL-5 or Capcom. The names belong to their owners.

@@ -1,6 +1,7 @@
 // Entry point: loads the game files, boots the HLE kernel and runs the host frontend.
 //
-//   layton-recomp [--data DIR]              play what --prepare left in DIR
+//   layton-recomp [--data DIR] [--play]     the launcher, which sets the game up in DIR and plays it (launcher.cpp);
+//                                           --play, or under RecompLauncher: straight into the game if it is set up
 //   layton-recomp --prepare [ARGS]          build the game from the player's copy (tools/prepare.py, in the package)
 //   layton-recomp --compile-shaders DIR     each .vert in DIR to SPIR-V, .spv (tools/shaders.py)
 //   layton-recomp GAMEDIR                   development: an extracted game, the layton.so beside the program, ./save
@@ -15,6 +16,7 @@
 #include "frontend.h"
 #include "gfx/draw.h"
 #include "kernel.h"
+#include "launcher.h"
 #include "loader.h"
 #include "platform.h"
 #include "service.h"
@@ -25,6 +27,7 @@ namespace fs = std::filesystem;
 
 std::string g_save_base = "save";
 char **g_argv;  // for restarting the game from the menu
+bool g_player;
 static std::string g_log = "log.txt";
 
 template <class T>
@@ -98,18 +101,19 @@ int main(int argc, char **argv) {
     g_argv = argv;
     const fs::path exe = platform::exe_path();
     std::string dir, data;
+    bool straight = getenv("RECOMPLAUNCHER") || getenv("RECOMP_UPDATE");
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         if (a == "--prepare") return prepare(exe, argv + i + 1);
         if (a == "--compile-shaders" && i + 1 < argc) return compile_shaders(argv[i + 1]);
         if (a == "--data" && i + 1 < argc) data = argv[++i];
+        else if (a == "--play") straight = true;
         else if (a == "-v") g_verbose = 1;
         else if (a == "-vv") g_verbose = 2;
         else dir = a;
     }
     std::string code = (exe.parent_path() / CODE_MODULE).string();
-    const bool player = dir.empty();
-    if (player) {
+    if ((g_player = dir.empty())) {
         if (data.empty()) data = platform::app_data_dir();
         dir = data + "/game";
         code = data + "/" CODE_MODULE;
@@ -118,23 +122,20 @@ int main(int argc, char **argv) {
         g_fatal_hook = fatal_dialog;
         fs::create_directories(data + "/logs");
         rt_log_open(g_log);
-        // tools/prepare.py writes it last, with the package's version in it: another one's code does not fit this program
-        std::string made_by;
-        std::ifstream(data + "/ready") >> made_by;
-        if (made_by != update::version() && fs::exists(data + "/game/info.json") && fs::exists(data + "/game/romfs.bin"))
-            update::rebuild(data);
-        if (!fs::exists(data + "/ready"))
-            FATAL("The game is not set up yet. Install it from RecompLauncher, or run once in a terminal:\n"
-                  "layton-recomp --prepare --game=/path/to/your/copy.3ds\n");
     }
     if (const char *v = getenv("RECOMP_VERBOSE")) g_verbose = atoi(v);
+    if (g_player) {
+        g_game.program_id = 0x0004000000100600;  // (its saves and settings are found before the game is loaded)
+        settings_load();
+        update::start();
+        if (!straight || !launcher::ready(data)) launcher::run(data, straight);
+    }
     load_code(code);
     mem::init();
     load_game(dir);
     fs::create_directories(kernel::save_root());
-    if (!player) rt_log_open(g_log = kernel::save_root() + "/log.txt");
+    if (!g_player) rt_log_open(g_log = kernel::save_root() + "/log.txt");
     settings_load();
-    if (player) update::start();
     save_auto_backup();
     kernel::init_services();
     frontend_init();

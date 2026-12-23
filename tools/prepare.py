@@ -7,7 +7,7 @@ Why a script and not steps in a README: RecompLauncher runs it ("prepare" in rec
 `progress <0-1> <text>`, and `wrong-input game <why>` for a copy that is not the right one. The package carries the
 Python that runs it and zig as the C compiler (tools/package.py), so the player installs nothing.
 
-Usage: layton-recomp --prepare [--game=FILE] [--data DIR]
+Usage: layton-recomp --prepare [--game=FILE] [--data DIR] [--again]
        python3 tools/prepare.py --program build/layton-recomp --cc clang --game=FILE --data DIR   (from a source tree)
 FILE is a decrypted .3ds, .cci, .cxi or .cia; without it, the game kept in DIR/game by an earlier run is built again.
 DIR: see app_data_dir() in runtime/platform_posix.cpp and platform_windows.cpp. It leaves game/, layton.so, build.json,
@@ -70,12 +70,12 @@ def header(game: Path) -> bytes:
                 f.seek(int.from_bytes(head[0x120:0x124], "little") * 0x200)
                 head = f.read(0x200)
     except OSError as e:
-        raise WrongInput(f"The file cannot be read: {e.strerror}.") from e
+        raise WrongInput("The file cannot be read.") from e
     if head[0x100:0x104] != b"NCCH":
         raise WrongInput(f"This is not a 3DS game file. {NEEDED}")
     title = f"{int.from_bytes(head[0x118:0x120], 'little'):016x}"
     if title != TITLE:
-        raise WrongInput(f"This is another game or another region (title {title}). {NEEDED}")
+        raise WrongInput(f"This is another game or another region. {NEEDED}")
     if not head[0x18F] & 4:
         raise WrongInput(f"This copy is encrypted. {NEEDED}")
     return head
@@ -159,7 +159,7 @@ def build(args: argparse.Namespace, log) -> None:
     version = VERSION.read_text() if VERSION.exists() else ""
     old = json.loads(made.read_text()) if made.exists() and (data / "ready").exists() else {}
     want["copy"] = hashlib.sha256(head).hexdigest() if head else old.get("copy", "")
-    if old == want and (data / MODULE).exists() and (game / "romfs.bin").exists():
+    if not args.again and old == want and (data / MODULE).exists() and (game / "romfs.bin").exists():
         (data / "ready").write_text(version)
         say(1, "Already built")
         return
@@ -201,6 +201,7 @@ def build(args: argparse.Namespace, log) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--game", type=lambda s: Path(s).absolute())
+    ap.add_argument("--again", action="store_true", help="build it even if nothing it depends on has changed")
     ap.add_argument("--data", type=lambda s: Path(s).absolute(), default=data_dir())
     program = ROOT.parents[1] / ("layton-recomp.exe" if WINDOWS else "usr/bin/layton-recomp")
     ap.add_argument("--program", type=lambda s: Path(s).absolute(), default=program)
