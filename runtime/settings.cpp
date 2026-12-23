@@ -48,6 +48,7 @@ void settings_load() {
     num("aim_speed", s.aim_speed);
     num("clock_offset", s.clock_offset);
     num("auto_backup", s.auto_backup);
+    num("check_updates", s.check_updates);
     num("forgive_unsaved", s.forgive_unsaved);
     num("pip", s.pip);
     num("pip_corner", s.pip_corner);
@@ -80,7 +81,7 @@ void settings_save() {
       << "\nwindow2=" << s.geom2[0] << ',' << s.geom2[1] << ',' << s.geom2[2] << ',' << s.geom2[3] << "\nspeed=" << s.speed << "\nvolume=" << s.volume
       << "\nlanguage=" << s.language
       << "\nshow_fps=" << s.show_fps << "\nclock_offset=" << s.clock_offset << "\nauto_backup=" << s.auto_backup
-      << "\nforgive_unsaved=" << s.forgive_unsaved
+      << "\ncheck_updates=" << s.check_updates << "\nforgive_unsaved=" << s.forgive_unsaved
       << "\npip=" << s.pip << "\npip_corner=" << s.pip_corner << "\npip_x=" << s.pip_x << "\npip_y=" << s.pip_y
       << "\npip_size=" << s.pip_size << "\nauto_focus=" << s.auto_focus << "\nhud=" << s.hud
       << "\nitem_stacks=" << s.stack_items << "\naim_speed=" << s.aim_speed

@@ -19,6 +19,7 @@ struct Settings {
     int aim_speed = 100;    // percent: aiming with the right stick and the mouse (games with an "aim" profile)
     s64 clock_offset = 0;   // seconds added to the Mac's clock for the 3DS clock
     bool auto_backup = true;  // copy the save into backups/ at each launch (the last 5 are kept)
+    bool check_updates = true;  // ask GitHub for a newer release at each launch (update.h)
     bool forgive_unsaved = true;  // clear the profile's "unsaved" marks at launch (no scolding after a crash)
     // single-screen layouts
     int pip = 1;              // the other screen in a corner: 0 off, 1 while it changes, 2 always

@@ -19,6 +19,7 @@
 #include "platform.h"
 #include "service.h"
 #include "settings.h"
+#include "update.h"
 
 namespace fs = std::filesystem;
 
@@ -117,7 +118,12 @@ int main(int argc, char **argv) {
         g_fatal_hook = fatal_dialog;
         fs::create_directories(data + "/logs");
         rt_log_open(g_log);
-        if (!fs::exists(data + "/ready"))  // tools/prepare.py writes it last
+        // tools/prepare.py writes it last, with the package's version in it: another one's code does not fit this program
+        std::string made_by;
+        std::ifstream(data + "/ready") >> made_by;
+        if (made_by != update::version() && fs::exists(data + "/game/info.json") && fs::exists(data + "/game/romfs.bin"))
+            update::rebuild(data);
+        if (!fs::exists(data + "/ready"))
             FATAL("The game is not set up yet. Install it from RecompLauncher, or run once in a terminal:\n"
                   "layton-recomp --prepare --game=/path/to/your/copy.3ds\n");
     }
@@ -128,6 +134,7 @@ int main(int argc, char **argv) {
     fs::create_directories(kernel::save_root());
     if (!player) rt_log_open(g_log = kernel::save_root() + "/log.txt");
     settings_load();
+    if (player) update::start();
     save_auto_backup();
     kernel::init_services();
     frontend_init();

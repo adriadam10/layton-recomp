@@ -33,6 +33,7 @@
 #include "settings.h"
 #include "stacks.h"
 #include "touch.h"
+#include "update.h"
 #include "uiview.h"
 
 using namespace std::chrono;
@@ -302,7 +303,7 @@ void frontend_set_split(bool on) {
 void frontend_set_fullscreen(bool on) { SDL_SetWindowFullscreen(window, on); }
 extern char **g_argv;
 // starts the app again (an iOS app cannot: it closes, saying so, and the player opens it again)
-[[noreturn]] static void relaunch(const char *ios_message) {
+[[noreturn]] static void relaunch(const char *ios_message, const std::string &program) {
     store_geometry(window);
     store_geometry(window2);
     settings_save();
@@ -312,12 +313,12 @@ extern char **g_argv;
 #endif
     LOG("frontend: restarting\n");
     SDL_unsetenv_unsafe("RECOMP_INPUT");  // a test script runs once
-    const std::string exe = platform::exe_path();
+    const std::string exe = program.empty() ? platform::exe_path() : program;
     const std::string why = exe.empty() ? "where the program is is not known" : platform::become(exe, g_argv);
     FATAL("cannot restart: %s\n", why.c_str());
 }
-void frontend_restart() {
-    relaunch("Open the app again to restart the game.");
+void frontend_restart(const std::string &program) {
+    relaunch("Open the app again to restart the game.", program);
 }
 void frontend_quit() {
     store_geometry(window);
@@ -1658,6 +1659,7 @@ void frontend_run() {
         if (touch::take_menu()) menu::toggle();
         if (touch::take_swap()) swap_screens();
         menu::update();
+        update::tick();
         if (menu::is_open() && !paused) touch::reset();  // (fingers lifted while it is open are not seen)
         paused = menu::is_open();
         if (in_background) {  // (iOS) until the app is back on screen

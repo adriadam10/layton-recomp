@@ -6,7 +6,7 @@ The player has no compiler, so setup/ carries Python and zig (pinned by sha256) 
 needs. Nothing of the game goes in: check_no_game() stops on it.
 
 Usage: python3 tools/package.py PROGRAM VERSION OUT [--system linux|windows] [--downloads DIR]
-Layout: AppRun, recomplauncher.json, usr/bin/layton-recomp, setup/{python,zig,src}; on Windows, layton-recomp.exe at the
+Layout: AppRun, recomplauncher.json, usr/bin/layton-recomp, setup/{VERSION,python,zig,src}; on Windows, layton-recomp.exe at the
 top and its import library in setup/. packaging/build.sh runs this, with LLVM_MINGW set for Windows."""
 
 import argparse
@@ -47,7 +47,7 @@ PINS = {
         "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
     ),
 }
-SOURCES = ["tools/prepare.py", "tools/extract.py", "tools/ctrcrypto.py", "tools/shaders.py", "tools/census/l5.py"]
+SOURCES = ["tools/prepare.py", "tools/update.py", "tools/extract.py", "tools/ctrcrypto.py", "tools/shaders.py", "tools/census/l5.py"]
 SOURCES += ["tools/recomp/*.py", "games/*/*.txt", "runtime/cpu.h"]
 # zig's parts for other systems, and Python's that nothing here imports
 ZIG_DROP = ["doc", "lib/docs", "lib/build-web", "lib/init", "lib/libcxx", "lib/libcxxabi", "lib/libtsan"]
@@ -166,6 +166,7 @@ def main() -> None:
     program = app / ("layton-recomp.exe" if windows else "usr/bin/layton-recomp")
     program.parent.mkdir(parents=True)
     (app / "setup").mkdir()
+    (app / "setup/VERSION").write_text(a.version.removeprefix("v") + "\n")
     strip = f"{os.environ['LLVM_MINGW']}/bin/llvm-strip" if windows else "strip"
     subprocess.run([strip, "-o", program, a.program], check=True)
     for tool, unused in zip(("zig", "python"), DROP[a.system], strict=True):

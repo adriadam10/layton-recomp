@@ -34,6 +34,7 @@ FLAGS = ["-O2", "-w", "-ffp-contract=off", "-fno-strict-aliasing", "-std=gnu11",
 TARGET = "x86_64-windows-gnu" if WINDOWS else "x86_64-linux-gnu.2.31"  # (no newer glibc than the program asks for)
 # A Windows module names the program its symbols come from: this library, made with the program, does it
 IMPORTS = ROOT.parent / "liblayton-recomp.dll.a"
+VERSION = ROOT.parent / "VERSION"  # the package's; the program compares it with the one in "ready"
 HIDDEN = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {}  # no console window for each step
 JOB_MIB = 700  # memory a compile job may take (measured: the peak of the largest file)
 
@@ -85,7 +86,7 @@ def sources_id() -> str:
     h = hashlib.sha256(" ".join(FLAGS).encode())
     for d in ("tools", "games", "runtime"):
         for p in sorted((ROOT / d).rglob("*")):
-            if p.suffix in (".py", ".txt", ".h") and "test" not in p.name:
+            if p.suffix in (".py", ".txt", ".h") and "test" not in p.name and p.name != "update.py":
                 h.update(str(p.relative_to(ROOT)).encode() + b"\0" + p.read_bytes())
     return h.hexdigest()
 
@@ -155,9 +156,11 @@ def build(args: argparse.Namespace, log) -> None:
         raise WrongInput(f"Choose your copy of the game. {NEEDED}")
     want = {"sources": sources_id()}
     made = data / "build.json"
+    version = VERSION.read_text() if VERSION.exists() else ""
     old = json.loads(made.read_text()) if made.exists() and (data / "ready").exists() else {}
     want["copy"] = hashlib.sha256(head).hexdigest() if head else old.get("copy", "")
     if old == want and (data / MODULE).exists() and (game / "romfs.bin").exists():
+        (data / "ready").write_text(version)
         say(1, "Already built")
         return
     (data / "ready").unlink(missing_ok=True)
@@ -191,7 +194,7 @@ def build(args: argparse.Namespace, log) -> None:
     shutil.rmtree(work, ignore_errors=WINDOWS)  # (an antivirus may still be reading a file there)
     (data / "user" / TITLE).mkdir(parents=True, exist_ok=True)  # RecompLauncher writes settings.ini there before a run
     made.write_text(json.dumps(want))
-    (data / "ready").touch()
+    (data / "ready").write_text(version)
     say(1, "Ready to play")
 
 

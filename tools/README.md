@@ -9,6 +9,8 @@
 | `prepare.py` | What runs on the player's PC: extracts their copy, translates it and compiles `layton.so` (`layton.dll` on Windows), telling RecompLauncher how far it is |
 | `package.py` | Puts the package together (the program, Python, zig and the sources `prepare.py` uses) as `.tar.xz` and AppImage, or as a `.zip` for Windows; `packaging/build.sh` calls it |
 | `tryout.sh` | Tries a package as a player: sets it up from the copy and plays, hidden, to the first puzzle; the Windows one, in Wine |
+| `update.py` | The network side of the program's own update (`runtime/update.cpp`): the latest release on GitHub, downloaded, checked and unpacked |
+| `update_try.py` | Tries that update from end to end with two packages and a server of its own |
 | `winecc.py` | The compiler `tryout.sh` gives a Windows package in Wine, where zig for Windows does not run: the same zig, for Linux |
 | `release.sh` | Releases a version: builds the packages, tries them with `tryout.sh`, waits for the CI and pushes the tag that publishes it |
 | `run.sh` | A hidden, deterministic run, with screenshots |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1
+
+### Changes
+
+- **The program tells you when a new version is out and updates itself**: accept it in the menu (Esc), and it keeps your
+  saves. It asks GitHub at each start; "Check for updates" turns that off. Installed from RecompLauncher, the launcher
+  goes on bringing the updates.
+- Lighter shaders: 16% fewer instructions in the ones translated from the game.
+
 ## 1.0.0
 
 **The first release.** *Professor Layton vs. Phoenix Wright: Ace Attorney* (European 3DS release) as a native

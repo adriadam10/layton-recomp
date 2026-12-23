@@ -4,6 +4,8 @@
 #pragma once
 #include <SDL3/SDL.h>
 
+#include <string>
+
 namespace menu {
 void init(SDL_Window *window, SDL_Renderer *renderer);
 bool is_open();
@@ -22,5 +24,5 @@ const char *frontend_layout_name(int layout);
 void frontend_set_fullscreen(bool on);
 bool frontend_typing();  // the game's own keyboard is up and the host keyboard types into it (profile "keyboard")
 void frontend_set_split(bool on);  // separate windows, one per screen
-[[noreturn]] void frontend_restart();
+[[noreturn]] void frontend_restart(const std::string &program = "");  // "": this one
 [[noreturn]] void frontend_quit();

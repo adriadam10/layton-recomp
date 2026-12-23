@@ -21,6 +21,7 @@
 #include "swkbd.h"
 #include "text.h"
 #include "touch.h"
+#include "update.h"
 
 namespace kernel {
 std::string save_root();  // (kernel.h clashes with MacTypes.h)
@@ -119,6 +120,21 @@ std::vector<Row> rows(Page p) {
     switch (p) {
     case MAIN:
         r.push_back({"Resume", "", "", nullptr, [] { toggle(); }});
+        if (const update::State u = update::state(); u.step == update::DOWNLOADING)
+            r.push_back({"Downloading " + u.tag, u.progress < 1 ? std::to_string((int)(u.progress * 100)) + "%" : "Unpacking",
+                         "You can go on playing.", nullptr, nullptr, true});
+        else if (u.step == update::READY)
+            r.push_back({"Install " + u.tag, "", "It is downloaded. The game restarts and takes a few minutes to get ready.", nullptr, [] {
+                             confirm("Install the new version now? Progress since the game's last save is lost; your saves stay, and a "
+                                     "copy of them is kept in the backups.",
+                                     [] { update::install(); });
+                         }});
+        else if (u.step != update::NONE && !u.installable)
+            r.push_back({u.tag + " is out", "", "This folder cannot be written to: get it from the project's page on GitHub.", nullptr,
+                         nullptr, true});
+        else if (u.step != update::NONE)
+            r.push_back({"Update to " + u.tag, "", u.step == update::FAILED ? "It did not work: " + u.error : "Downloads it while you play.",
+                         nullptr, [] { update::download(); }});
         r.push_back({"Saves", "", "", nullptr, [] { push(SAVES); }});
         r.push_back({"Clock", clock_text("%d %b %Y %H:%M"), "", nullptr, [] { push(CLOCK); }});
         r.push_back({"Graphics", "", "", nullptr, [] { push(GRAPHICS); }});
@@ -137,6 +153,9 @@ std::vector<Row> rows(Page p) {
                              s.camera_invert_y ? "Pushing the stick up looks down." : "Pushing the stick up looks up.",
                              [&s](int) { s.camera_invert_y = !s.camera_invert_y; }});
         }
+        if (update::packaged())
+            r.push_back({"Check for updates", onoff(s.check_updates), "At each start, it asks GitHub for the latest version. Nothing else is sent.",
+                         [&s](int) { s.check_updates = !s.check_updates; }});
         r.push_back({"Restart game", "", "", nullptr, [] {
                          confirm("Restart the game? Progress since its last save is lost.", [] { frontend_restart(); });
                      }});
@@ -853,6 +872,22 @@ void draw() {
     else if (!typing_since) typing_since = SDL_GetTicks();
     if (typing_since && SDL_GetTicks() - typing_since < 5000 && !kb_open && !open_) {
         const Text &t = text("Type with your keyboard   ·   Return confirms", 14 * l.k, white, true);
+        int ow, oh;
+        SDL_GetCurrentRenderOutputSize(ren, &ow, &oh);
+        fill((ow - t.w) / 2 - 14 * l.k, 12 * l.k, t.w + 28 * l.k, t.h + 12 * l.k, {20, 22, 30, 215});
+        put(t, (ow - t.w) / 2, 18 * l.k);
+    }
+    // a newer version, and its download's end: said once each, for some seconds, over the game
+    static Uint64 news_since;
+    static update::Step told = update::NONE;
+    const update::State news = update::state();
+    if (news.step != told && !open_ && !kb_open) told = news.step, news_since = SDL_GetTicks();
+    const char *what = told == update::AVAILABLE ? " is out   ·   Esc to update"
+                       : told == update::READY   ? " is downloaded   ·   Esc to install it"
+                       : told == update::FAILED  ? " could not be installed   ·   Esc to see why"
+                                                 : nullptr;
+    if (what && SDL_GetTicks() - news_since < 8000 && !kb_open && !open_ && !typing_since) {
+        const Text &t = text("Version " + news.tag.substr(news.tag.starts_with('v')) + what, 14 * l.k, white, true);
         int ow, oh;
         SDL_GetCurrentRenderOutputSize(ren, &ow, &oh);
         fill((ow - t.w) / 2 - 14 * l.k, 12 * l.k, t.w + 28 * l.k, t.h + 12 * l.k, {20, 22, 30, 215});

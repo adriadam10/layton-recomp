@@ -21,7 +21,7 @@ releases.
 **It is a recompilation, not an emulator.** The game's ARM code is translated to C ahead of time and compiled for your
 CPU; there is no interpreter or JIT. The GPU is not emulated either: the drawing methods of the game's own engine are
 replaced by a Vulkan renderer, and its shaders are translated to SPIR-V before you play. The game connects to nothing on
-the internet.
+the internet; the program only asks GitHub whether there is a newer version, and you can turn that off.
 
 ## Status
 
@@ -41,8 +41,8 @@ builds the game on your PC, once per release; you install no compiler or anythin
 Play. The launcher brings the updates and keeps your saves.
 
 **On its own**: download the file for your system from the
-[releases](https://github.com/adriadam10/layton-recomp/releases). `--prepare` is needed once per release; after it, open
-the program to play. On Linux, with the AppImage:
+[releases](https://github.com/adriadam10/layton-recomp/releases). `--prepare` is needed once; after it, open the program to
+play. When a new version is out it tells you, and the menu (Esc) updates it, keeping your saves. On Linux, with the AppImage:
 
 ```sh
 chmod +x layton-recomp-*.AppImage
