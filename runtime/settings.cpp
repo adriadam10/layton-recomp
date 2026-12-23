@@ -18,6 +18,7 @@ namespace fs = std::filesystem;
 Settings g_settings;
 
 static std::string settings_path() { return kernel::save_root() + "/settings.ini"; }
+static int player_speed = 100;  // the file's, while RECOMP_SPEED replaces it
 
 void settings_load() {
     std::ifstream f(settings_path());
@@ -61,7 +62,9 @@ void settings_load() {
     num("free_camera", s.free_camera);
     num("camera_invert_y", s.camera_invert_y);
     s.layout = std::max(s.layout, 0);  // (the frontend clamps it to its layouts)
-    s.speed = std::clamp(s.speed, 25, 400);
+    s.speed = player_speed = std::clamp(s.speed, 25, 400);
+    // RECOMP_SPEED=<percent>: game speed for this run, never written (tests: e.g. 400 plays intros four times faster)
+    if (const char *speed = getenv("RECOMP_SPEED")) s.speed = std::clamp(atoi(speed), 25, 2000);
     s.volume = std::clamp(s.volume, 0, 100);
     s.language = std::clamp(s.language, 0, 5);
     s.aim_speed = std::clamp(s.aim_speed, 25, 400);
@@ -78,7 +81,7 @@ void settings_save() {
       << "layout=" << s.layout
       << "\nfullscreen=" << s.fullscreen << "\nsplit=" << s.split << "\nfullscreen2=" << s.fullscreen2
       << "\nwindow=" << s.geom[0] << ',' << s.geom[1] << ',' << s.geom[2] << ',' << s.geom[3]
-      << "\nwindow2=" << s.geom2[0] << ',' << s.geom2[1] << ',' << s.geom2[2] << ',' << s.geom2[3] << "\nspeed=" << s.speed << "\nvolume=" << s.volume
+      << "\nwindow2=" << s.geom2[0] << ',' << s.geom2[1] << ',' << s.geom2[2] << ',' << s.geom2[3] << "\nspeed=" << player_speed << "\nvolume=" << s.volume
       << "\nlanguage=" << s.language
       << "\nshow_fps=" << s.show_fps << "\nclock_offset=" << s.clock_offset << "\nauto_backup=" << s.auto_backup
       << "\ncheck_updates=" << s.check_updates << "\nforgive_unsaved=" << s.forgive_unsaved

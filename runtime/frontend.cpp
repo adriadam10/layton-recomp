@@ -244,8 +244,6 @@ void frontend_init() {
     SDL_SetTextureScaleMode(tex_bottom, SDL_SCALEMODE_LINEAR);
     if (const char *s = getenv("RECOMP_SHOT")) shot_frame = (u32)atoi(s);
     if (const char *s = getenv("RECOMP_SHOT_FROM")) shot_from = (u32)atoi(s);
-    // RECOMP_SPEED=<percent>: game speed for this run (tests: e.g. 400 plays intros four times faster)
-    if (const char *s = getenv("RECOMP_SPEED")) g_settings.speed = std::clamp(atoi(s), 25, 2000);
     audio::init();
     audio::set_volume(g_settings.volume / 100.0f);
     menu::init(window, renderer);
