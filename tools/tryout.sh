@@ -47,10 +47,10 @@ fi
 finish  # (a Wine started without a screen has no windows)
 rm -rf "$out/run" "$data/user"; mkdir -p "$out/run" "$out/home"
 { cat "$root/tools/orders/puzzle1.txt"; echo "WAIT 60"; echo WINSHOT; } > "$out/run/orders"
-script=1560:START:6,1700:T@160/120:6,1800:T@160/120:6,1900:T@168/112:6,1960:T@168/225:6,2060:T@98/150:6
+script='1560:START:6,1700:T@160/120:6,1800:T@160/120:6,1900:TEXT_Zoé 1,1901:KEY_Return,2160:T@98/150:6'
 # (Wine keeps SDL_AUDIO_DRIVER to itself: without RECOMP_NOAUDIO the game would be heard)
 (cd "$out/run" && exec "${clean[@]}" SDL_AUDIO_DRIVER=dummy RECOMP_NOAUDIO=1 RECOMP_LIVE="$drive$out/run/orders" \
-    RECOMP_SPEED="${SPEED:-2000}" RECOMP_INPUT=$script "${play[@]}" --data "$drive$data" > run.log 2>&1) &
+    RECOMP_SPEED="${SPEED:-2000}" RECOMP_INPUT="$script" "${play[@]}" --data "$drive$data" > run.log 2>&1) &
 game=$!
 for ((i = 0; i < 3000; i++)); do
     shot=$(find "$out/run" -name 'window_*.ppm' | head -1)

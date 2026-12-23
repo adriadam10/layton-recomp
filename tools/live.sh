@@ -6,18 +6,19 @@
 # Orders, those of RECOMP_LIVE (runtime/services/hid.cpp): "A 6", "T@160/120 6", "WAIT 60", "DRAG 10/10 90/90 30".
 # tools/orders/puzzle1.txt, added to scratchpad/run/NAME/orders after start, goes from a new game to the first puzzle.
 # Output in scratchpad/run/NAME: run.log, window_FRAME.ppm and last.png. SPEED: percentage of the console's (400).
+# INPUT: the presses from the start, instead of those that go past the name keyboard. LANGUAGE: the console's (5, Spanish).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-[ $# -ge 2 ] || { sed -n '2,8p' "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,9p' "$0"; exit 2; }
 dir=$root/scratchpad/run/$2 unit=layton-live-$2
 case $1 in
 start)
     systemctl --user --quiet is-active "$unit" && { echo "$2 is already open"; exit 1; }
     rm -rf "$dir"; mkdir -p "$dir"; : > "$dir/orders"
-    env=(SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy RECOMP_LIVE="$dir/orders" RECOMP_LANGUAGE=5 RECOMP_SPEED="${SPEED:-400}")
+    env=(SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy RECOMP_LIVE="$dir/orders" RECOMP_LANGUAGE="${LANGUAGE:-5}" RECOMP_SPEED="${SPEED:-400}")
     if [ -n "${3:-}" ]; then cp -r "$root/scratchpad/run/$3/save" "$dir/"
-    else env+=(RECOMP_INPUT=1560:START:6,1700:T@160/120:6,1800:T@160/120:6,1900:T@168/112:6,1960:T@168/225:6,2060:T@98/150:6); fi
+    else env+=(RECOMP_INPUT="${INPUT:-1560:START:6,1700:T@160/120:6,1800:T@160/120:6,1900:TEXT_Zoé 1,1901:KEY_Return,2160:T@98/150:6}"); fi
     [ -z "${RECOMP_GFXTRACE:-}" ] || env+=(RECOMP_GFXTRACE=1)
     systemd-run --user --quiet --collect --unit="$unit" -p MemoryMax=3G -p RuntimeMaxSec=3600 --working-directory="$dir" \
         env "${env[@]}" bash -c 'exec "$0" "$1" > run.log 2>&1' "$root/build/layton-recomp" "$root/data/layton" ;;
@@ -36,5 +37,5 @@ do)
     magick "$last" "$dir/last.png"; basename "$last"
     sed 's/^ *[0-9]* //' "$dir/run.log" | grep -iE 'not drawn|not done|unimpl|fatal|unknown' | sort | uniq -c || true ;;
 stop) systemctl --user stop "$unit" ;;
-*) sed -n '2,8p' "$0"; exit 2 ;;
+*) sed -n '2,9p' "$0"; exit 2 ;;
 esac
