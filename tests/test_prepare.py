@@ -57,6 +57,23 @@ class WrongCopy(unittest.TestCase):
         self.refused(None, "Choose your copy")
 
 
+class Memory(unittest.TestCase):
+    def test_the_smallest_limit_counts(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import prepare
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "fs"
+            (root / "a/b").mkdir(parents=True)
+            cgroup = Path(tmp) / "cgroup"
+            cgroup.write_text("0::/a/b\n")
+            self.assertIsNone(prepare.capped_mib(str(cgroup), str(root)))
+            (root / "a/memory.max").write_text(f"{4 << 30}\n")
+            (root / "a/b/memory.max").write_text("max\n")
+            self.assertEqual(prepare.capped_mib(str(cgroup), str(root)), 4096)
+            self.assertIsNone(prepare.capped_mib(str(Path(tmp) / "none"), str(root)))
+
+
 class Manifest(unittest.TestCase):
     def test_same_title_and_paths(self):
         sys.path.insert(0, str(ROOT / "tools"))

@@ -107,9 +107,29 @@ def run(cmd: list, log, line=None, env: dict | None = None) -> None:
         raise Failed("".join(tail).strip() or f"{cmd[0]} stopped with code {p.returncode}")
 
 
+def capped_mib(cgroup: str = "/proc/self/cgroup", root: str = "/sys/fs/cgroup") -> int | None:
+    """The smallest memory limit on this process (a container's, a systemd unit's), or None."""
+    try:
+        path = next(s for s in Path(cgroup).read_text().splitlines() if s.startswith("0::"))[3:].strip("/")
+    except (OSError, StopIteration):
+        return None
+    limits = []
+    here = Path(root) / path
+    for folder in (here, *here.parents):
+        try:
+            limits.append(int((folder / "memory.max").read_text()) >> 20)
+        except (OSError, ValueError):  # not there, or "max"
+            pass
+        if folder == Path(root):
+            break
+    return min(limits, default=None)
+
+
 def free_mib() -> int:
     if not WINDOWS:
-        return next(int(s.split()[1]) for s in open("/proc/meminfo") if s.startswith("MemAvailable")) // 1024
+        free = next(int(s.split()[1]) for s in open("/proc/meminfo") if s.startswith("MemAvailable")) // 1024
+        cap = capped_mib()
+        return free if cap is None else min(free, cap)
     status = (ctypes.c_uint64 * 8)(64)  # MEMORYSTATUSEX: its size and the load, total, available...
     if not ctypes.windll.kernel32.GlobalMemoryStatusEx(status):
         return 0
