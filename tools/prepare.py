@@ -139,7 +139,7 @@ def compile_code(cc: list[str], gen: Path, out: Path, log, env: dict) -> None:
                 raise Failed(f"{src.name} did not compile: {why}")
             done += src.stat().st_size
             say(0.3 + 0.68 * done / total, "Compiling the game's code")
-    part = out.with_suffix(".part")
+    part = gen / out.name  # (on Windows a .lib is left next to it)
     link = ["-shared", *(p.with_suffix(".o") for p in files), "-o", part]
     link += [IMPORTS, "-s"] if WINDOWS else ["-Wl,-Bsymbolic", "-Wl,-z,undefs"]
     listing = gen / "link.rsp"  # (a backslash escapes in it)
