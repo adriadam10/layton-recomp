@@ -17,4 +17,3 @@ the game is still to be played through, so expect problems and please report the
 ### Known issues
 
 - Only the European release.
-- The Windows build has been tried in Wine, not yet on a Windows PC.
