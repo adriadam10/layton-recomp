@@ -14,16 +14,17 @@ mingw_sha=55064b60b991a1e1e8090b8c2f84e82b22cfe5903d12c159d65064cf5e8ae335
 release=$PWD/build-release out=$PWD/build-release/$system
 deps=$out/deps downloads=$release/downloads
 mkdir -p "$out" "$downloads"
-if [ -e /etc/debian_version ]; then
+# packages NAME...: install those that are missing, on Ubuntu
+packages() {
+    [ -e /etc/debian_version ] || return 0
+    dpkg -s "$@" > /dev/null 2>&1 && return
     export DEBIAN_FRONTEND=noninteractive
-    packages=(ca-certificates curl git python3 xz-utils zip file binutils ninja-build cmake pkg-config ccache)
-    [ "$system" = windows ] || packages+=(clang-15 lld-15 g++-12 libvulkan-dev libfreetype-dev libharfbuzz-dev
-        libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
-        libxkbcommon-dev libwayland-dev libdecor-0-dev libegl-dev libgl-dev libgbm-dev libdrm-dev libasound2-dev libpulse-dev
-        libpipewire-0.3-dev libdbus-1-dev libudev-dev)
-    apt-get update -qq
-    apt-get install -qq -y --no-install-recommends "${packages[@]}" > /dev/null
-fi
+    [ -n "${updated:-}" ] || apt-get update -qq
+    updated=1
+    apt-get install -qq -y --no-install-recommends "$@" > /dev/null
+}
+packages ca-certificates curl git python3 xz-utils zip file binutils ninja-build cmake pkg-config ccache
+[ "$system" = windows ] || packages clang-15 lld-15 g++-12 libvulkan-dev libfreetype-dev libharfbuzz-dev libfontconfig-dev
 export CCACHE_DIR=${CCACHE_DIR:-$release/ccache} CCACHE_MAXSIZE=500M CCACHE_BASEDIR=$PWD
 launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
 if [ "$system" = windows ]; then
@@ -55,6 +56,9 @@ fetch() { git clone -q --depth 1 -b "$2" "https://github.com/$1" "$deps/src/${1#
 stamp=$deps/.sdl-$sdl-shaderc-$shaderc
 [ "$system" = linux ] || stamp+=-$vulkan-$freetype-harfbuzz-$harfbuzz-mingw-$mingw
 if [ ! -e "$stamp" ]; then
+    [ "$system" = windows ] || packages libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
+        libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libegl-dev libgl-dev libgbm-dev libdrm-dev libasound2-dev \
+        libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev  # (SDL loads these libraries as it runs)
     rm -rf "$deps"; mkdir -p "$deps/src"
     curl -fsSL "https://github.com/libsdl-org/SDL/releases/download/release-$sdl/SDL3-$sdl.tar.gz" | tar xz -C "$deps/src"
     library "$deps/src/SDL3-$sdl" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF
