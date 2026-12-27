@@ -4,7 +4,8 @@ restarts as it, builds the game again and plays, with the save as it was. Why: t
 a release is out, and a broken one leaves its players without the next.
 
 Usage: tools/update_try.py OLD NEW DATA FOLDER   (hidden and silent; exit code 0 if all went well)
-       tools/update_try.py --serve NEW [PORT]    only the server, for a program elsewhere: UPDATE_API=http://HOST:PORT
+       tools/update_try.py --serve NEW [PORT]    only the server, for a program elsewhere: RECOMP_UPDATE_API=http://HOST:PORT
+                                                 (UPDATE_API too, for one before 1.3.0)
 OLD, NEW: two AppImages, or two .tar.xz, of tools/package.py. DATA: a folder set up by any version, copied. FOLDER: for the
 try, emptied. The program takes the offer by itself with RECOMP_UPDATE=1 (runtime/update.cpp)."""
 
@@ -65,7 +66,8 @@ def main() -> int:
         program = folder / "app/AppRun"
         (folder / "app/mine.txt").write_text("the player's")
     env = {"PATH": "/usr/bin:/bin", "HOME": str(folder / "home"), "SDL_VIDEO_DRIVER": "offscreen", "SDL_AUDIO_DRIVER": "dummy",
-           "UPDATE_API": f"http://127.0.0.1:{server.server_port}", "RECOMP_UPDATE": "1"}
+           "RECOMP_UPDATE_API": f"http://127.0.0.1:{server.server_port}", "RECOMP_UPDATE": "1"}
+    env["UPDATE_API"] = env["RECOMP_UPDATE_API"]  # (what a program before 1.3.0 reads)
     if "XDG_RUNTIME_DIR" in os.environ:
         env["XDG_RUNTIME_DIR"] = os.environ["XDG_RUNTIME_DIR"]
     want = re.search(r"-(\d+\.\d+\.\d+)-", new.name)[1]

@@ -147,22 +147,6 @@ const Phrase kWords[] = {
     {"Use the computer's clock", "Usar el reloj del ordenador", "Utiliser l'horloge de l'ordinateur", "Uhr des Computers verwenden",
      "Usa l'orologio del computer"},
     // updates
-    {"Check for new versions", "Buscar versiones nuevas", "Rechercher les nouvelles versions", "Nach neuen Versionen suchen", "Cerca nuove versioni"},
-    {"At each start, it asks GitHub for the latest version. Nothing else is sent.", "Al abrir, pregunta a GitHub por la última versión. No envía nada más.",
-     "Au démarrage, demande à GitHub la dernière version. Rien d'autre n'est envoyé.",
-     "Fragt bei jedem Start GitHub nach der neuesten Version. Sonst wird nichts gesendet.",
-     "A ogni avvio chiede a GitHub l'ultima versione. Non invia altro."},
-    {"Update to {}", "Actualizar a la {}", "Mettre à jour vers {}", "Auf {} aktualisieren", "Aggiorna alla {}"},
-    {"Downloading {}", "Descargando la {}", "Téléchargement de {}", "{} wird heruntergeladen", "Download della {}"},
-    {"Install {}", "Instalar la {}", "Installer {}", "{} installieren", "Installa la {}"},
-    {"Unpacking", "Descomprimiendo", "Décompression", "Wird entpackt", "Estrazione"},
-    {"{} is out: get it from GitHub", "Ha salido la {}: descárgala de GitHub", "{} est sortie : à télécharger sur GitHub",
-     "{} ist da: auf GitHub herunterladen", "È uscita la {}: scaricala da GitHub"},
-    {"This folder cannot be written to, so it cannot update itself.", "En esta carpeta no se puede escribir, así que no puede actualizarse solo.",
-     "Ce dossier n'est pas accessible en écriture : pas de mise à jour automatique.",
-     "In diesen Ordner kann nicht geschrieben werden, daher ist kein automatisches Update möglich.",
-     "In questa cartella non si può scrivere, quindi non può aggiornarsi da solo."},
-    {"It did not work: {}", "No ha funcionado: {}", "Échec : {}", "Es hat nicht geklappt: {}", "Non ha funzionato: {}"},
     {"It restarts and takes a few minutes to get ready. Your saves stay as they are; what the game has not saved is lost.",
      "Se reinicia y tarda unos minutos en prepararse. Tus partidas no se tocan; lo que el juego no haya guardado se pierde.",
      "Il redémarre et se prépare en quelques minutes. Vos sauvegardes ne changent pas ; ce que le jeu n'a pas enregistré est perdu.",
@@ -185,7 +169,6 @@ void piece(kit::Ui &u, float x, float y, float s, uint32_t c) {  // the puzzle p
     u.RectFill(x + s - 1, y + s * .385f, x + s * 1.1f, y + s * .615f, c, 0);
 }
 
-std::string bare(const std::string &tag) { return tag.substr(tag.starts_with('v')); }
 std::string kilobytes(u64 bytes) { return std::to_string((bytes + 1023) / 1024) + " KB"; }
 
 Page saves(Menu &menu, const std::function<void()> &replaced) {
@@ -310,27 +293,10 @@ std::string last_save() {
 }
 
 std::vector<Row> updates(Menu &menu) {
-    const update::State u = update::state();
-    const std::string version = bare(u.tag);
-    Row r;
-    if (u.step == update::NONE) return {};
-    if (u.step == update::DOWNLOADING) {
-        const std::string far = u.progress < 1 ? std::to_string((int)(u.progress * 100)) + " %" : T("Unpacking");
-        return {Info("update", T("Downloading {}", version), far)};
-    }
-    if (u.step == update::READY) {
-        r = Action("update", T("Install {}", version), [&menu, version] {
-            menu.Ask({T("Install {}", version), T("It restarts and takes a few minutes to get ready. Your saves stay as they are; what the game has not saved is lost."),
-                      T("Install {}", version), "", false, [] { update::install(); }});
-        });
-    } else if (!u.installable) {
-        r = Action("update", T("{} is out: get it from GitHub", version), [] { SDL_OpenURL("https://github.com/adriadam10/layton-recomp/releases/latest"); },
-                   T("This folder cannot be written to, so it cannot update itself."));
-    } else {
-        r = Action("update", T("Update to {}", version), [] { update::download(); }, u.step == update::FAILED ? T("It did not work: {}", u.error) : "");
-    }
-    r.news = true;
-    return {r};
+    return UpdateRows(menu, update::state(),
+                      {[] { update::download(); }, [] { update::install(); },
+                       [] { SDL_OpenURL("https://github.com/adriadam10/layton-recomp/releases/latest"); },
+                       T("It restarts and takes a few minutes to get ready. Your saves stay as they are; what the game has not saved is lost.")});
 }
 
 std::vector<Row> more_settings(Menu &) {
@@ -339,8 +305,7 @@ std::vector<Row> more_settings(Menu &) {
         rows.push_back(Action("mods", T("Open the mods folder"), [] { platform::open_folder(g_mods_dir); },
                               T("One folder for each mod, with its romfs inside; read at each start. The code of a mod is not applied.")));
     if (update::packaged())
-        rows.push_back(Toggle("check_updates", T("Check for new versions"), g_settings.check_updates, [](int on) { g_settings.check_updates = on, settings_save(); },
-                              T("At each start, it asks GitHub for the latest version. Nothing else is sent.")));
+        rows.push_back(UpdateSwitch(g_settings.check_updates, [](int on) { g_settings.check_updates = on, settings_save(); }));
     return rows;
 }
 

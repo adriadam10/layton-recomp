@@ -290,16 +290,17 @@ void draw(bool paused) {
     }
     // a newer version, and its download's end: said once each, for some seconds
     static Uint64 news_since;
-    static update::Step told = update::NONE;
-    const update::State news = update::state();
+    using update::Step;
+    static Step told = Step::None;
+    const rmenu::UpdateState news = update::state();
     if (news.step != told) told = news.step, news_since = SDL_GetTicks();
-    const char *what = told == update::AVAILABLE ? "Version {} is out   ·   Esc to update"
-                       : told == update::READY   ? "Version {} is downloaded   ·   Esc to install it"
-                       : told == update::FAILED  ? "Version {} could not be installed   ·   Esc to see why"
+    const char *what = told == Step::Available ? "Version {} is out   ·   Esc to update"
+                       : told == Step::Ready     ? "Version {} is downloaded   ·   Esc to install it"
+                       : told == Step::Failed    ? "Version {} could not be installed   ·   Esc to see why"
                                                  : nullptr;
     if (what && SDL_GetTicks() - news_since < 8000) {
         pages::words();
-        notice(rmenu::T(what, news.tag.substr(news.tag.starts_with('v'))), k);
+        notice(rmenu::T(what, news.version), k);
     }
 }
 

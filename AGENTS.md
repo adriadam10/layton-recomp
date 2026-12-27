@@ -16,7 +16,7 @@ What is in each folder: [README.md](README.md#building-from-source). The recompi
 - **Nothing of the game in git.** No code, assets, keys or pictures of the game, nor anything generated from them. `game/`
   is read-only.
 - **No internet.** The game connects to nothing outside; at most, the local play the original has. The one exception is the
-  program's own update (`runtime/update.cpp`, `tools/update.py`): it reads this repository's latest release and nothing else,
+  program's own update (`runtime/update.cpp`, [recomp-update](https://github.com/adriadam10/recomp-update)): it reads this repository's latest release and nothing else,
   a setting turns it off, and under RecompLauncher it does not run.
 - **Licences.** Name the project, its licence and the commit of any code taken from it. It has to be compatible with the EUPL-1.2;
   from projects without a licence, ideas only.

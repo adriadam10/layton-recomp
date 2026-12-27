@@ -6,7 +6,7 @@ The player has no compiler, so setup/ carries Python and zig (pinned by sha256) 
 needs. Nothing of the game goes in: check_no_game() stops on it.
 
 Usage: python3 tools/package.py PROGRAM VERSION OUT [--system linux|windows] [--downloads DIR]
-Layout: AppRun, recomplauncher.json, licences/, usr/bin/layton-recomp, setup/{VERSION,python,zig,src}; on Windows, layton-recomp.exe at the
+Layout: AppRun, recomplauncher.json, licences/, usr/bin/layton-recomp, setup/{VERSION,python,zig,recomp-update,src}; on Windows, layton-recomp.exe at the
 top and its import library in setup/. packaging/build.sh runs this, with LLVM_MINGW set for Windows."""
 
 import argparse
@@ -21,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PBS = "https://github.com/astral-sh/python-build-standalone/releases/download/20261026/"
+UPDATE = "https://github.com/adriadam10/recomp-update/releases/download/v0.1.0/"  # runtime/update.cpp runs it
 PINS = {
     "python": (
         PBS + "cpython-3.14.10%2B20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
@@ -38,6 +39,12 @@ PINS = {
         "https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip",
         "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e",
     ),
+    "recomp-update": (UPDATE + "recomp-update-linux-x86_64", "d8ff15d2ec95f17834e3d64c6c77b9fd124508e4f61223c83b6585b8e4192a1d"),
+    "recomp-update-windows": (
+        UPDATE + "recomp-update-windows-x86_64.exe",
+        "e0d64858aee314fb5d5a409f68646fdddfd2186f2455ab6c5812e6e0836690fe",
+    ),
+    "recomp-update-licences": (UPDATE + "recomp-update-licences.txt", "7f4f984af52fa636146b7d361ca1b791a4cc7f31440635fc2c130c864c557a1c"),
     "appimagetool": (
         "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage",
         "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0",
@@ -47,7 +54,7 @@ PINS = {
         "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
     ),
 }
-SOURCES = ["tools/prepare.py", "tools/update.py", "tools/versions.py", "tools/extract.py", "tools/ctrcrypto.py", "tools/shaders.py", "tools/census/l5.py"]
+SOURCES = ["tools/prepare.py", "tools/versions.py", "tools/extract.py", "tools/ctrcrypto.py", "tools/shaders.py", "tools/census/l5.py"]
 SOURCES += ["tools/recomp/*.py", "games/*.txt", "games/*/*.txt", "runtime/cpu.h"]
 # what asks for its whole text in the package (packaging/THIRD_PARTY_NOTICES.txt), in third_party/recomp-menu
 LICENCES = {"recomp-menu.txt": "LICENSE", "imgui.txt": "third_party/imgui/LICENSE.txt", "Nunito.txt": "fonts/LICENSE-Nunito.txt"}
@@ -80,9 +87,10 @@ Terminal=false
 
 def fetch(name: str, into: Path) -> Path:
     url, sha = PINS[name]
-    path = into / url.rsplit("/", 1)[1].replace("%2B", "+")
+    # recomp-update's files have the same name in every version: each version in a folder of its own
+    path = into / (url.split("/download/")[1] if url.startswith(UPDATE) else url.rsplit("/", 1)[1].replace("%2B", "+"))
     if not path.exists():
-        into.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + ".part")
         with urllib.request.urlopen(url, timeout=120) as r, open(part, "wb") as f:
             shutil.copyfileobj(r, f)
@@ -174,6 +182,9 @@ def main() -> None:
     for tool, unused in zip(("zig", "python"), DROP[a.system], strict=True):
         unpack(fetch(tool + "-windows" * windows, a.downloads), app / "setup" / tool)
         drop(app / "setup" / tool, unused)
+    update = app / "setup" / ("recomp-update.exe" if windows else "recomp-update")
+    shutil.copy2(fetch("recomp-update" + "-windows" * windows, a.downloads), update)
+    update.chmod(0o755)
     for pattern in SOURCES:
         found = sorted(ROOT.glob(pattern))
         if not found:
@@ -187,6 +198,7 @@ def main() -> None:
     (app / "licences").mkdir()
     for name, p in LICENCES.items():
         shutil.copy2(ROOT / "third_party/recomp-menu" / p, app / "licences" / name)
+    shutil.copy2(fetch("recomp-update-licences", a.downloads), app / "licences/recomp-update.txt")
     made = finish_windows(app, a.program.parent / "liblayton-recomp.dll.a") if windows else finish_linux(app, a.downloads)
     for p in made:
         print(f"{p.name}: {p.stat().st_size >> 20} MB")
