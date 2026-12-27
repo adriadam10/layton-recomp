@@ -6,9 +6,14 @@
 # hidden gamescope as its screen, and with ZIG, the package's compiler for Linux, in place of its own: tools/winecc.py. By
 # default, the one in the Linux package of build-release/dist). DIR: where the game's data goes; without COPY, what an earlier try left there.
 # SPEED: percentage of the console's (2000; in Wine 100, since at 2000 the game waits for ever: its waits are too coarse).
-# Output: DIR/tryout/puzzle.png, compared with scratchpad/ref/puzzle.png (a picture of the game: never in git) if it is there.
+# Output: DIR/tryout/puzzle.png, whose rungs have to be those of scratchpad/ref/puzzle.png (a picture of the game: never in git).
+# The rungs are the part that has no words and does not move: the same in every language (27/12/2026: a difference of 0). On a
+# busy machine the game may be some words behind, so A is pressed until they show. REF=make keeps this run's picture as the
+# reference, for you to look at; without one, nothing would say that the puzzle was reached, so it stops.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+ref=$root/scratchpad/ref/puzzle.png
+[ -f "$ref" ] || [ "${REF:-}" = make ] || { echo "no $ref: run it once with REF=make and look at the picture"; exit 1; }
 app=$(realpath "$1") data=$(realpath -m "$2") out=$(realpath -m "$2")/tryout
 clean=(env -i PATH=/usr/bin:/bin HOME="$out/home" LANG=es_ES.UTF-8 RECOMPLAUNCHER=1)
 if [ -e "$app/layton-recomp.exe" ]; then
@@ -52,23 +57,34 @@ script='1560:START:6,1700:T@160/120:6,1800:T@160/120:6,1900:TEXT_Zoé 1,1901:KEY
 (cd "$out/run" && exec "${clean[@]}" SDL_AUDIO_DRIVER=dummy RECOMP_NOAUDIO=1 RECOMP_LIVE="$drive$out/run/orders" \
     RECOMP_SPEED="${SPEED:-2000}" RECOMP_INPUT="$script" "${play[@]}" --data "$drive$data" > run.log 2>&1) &
 game=$!
-for ((i = 0; i < 3000; i++)); do
-    shot=$(find "$out/run" -name 'window_*.ppm' | head -1)
-    [ -z "$shot" ] || break
-    kill -0 $game 2> /dev/null || { echo "the game ended"; tail -5 "$out/run/run.log"; exit 1; }
-    /usr/bin/sleep 0.1
+picture() {  # the Nth picture of the window, to puzzle.png
+    for ((i = 0; i < 3000; i++)); do
+        shot=$(find "$out/run" -name 'window_*.ppm' | sort | sed -n "$1p")
+        [ -z "$shot" ] || break
+        kill -0 $game 2> /dev/null || { echo "the game ended"; tail -5 "$out/run/run.log"; exit 1; }
+        /usr/bin/sleep 0.1
+    done
+    [ -n "$shot" ] || { echo "no picture after 5 min"; tail -5 "$out/run/run.log"; exit 1; }
+    /usr/bin/sleep 0.5  # (the picture is being written)
+    magick "$shot" "$out/puzzle.png"
+}
+rungs() { magick "$1" -crop 480x250+160+580 +repage "$out/$2"; }
+picture 1
+if [ "${REF:-}" = make ]; then mkdir -p "$(dirname "$ref")"; cp "$out/puzzle.png" "$ref"; echo "kept as the reference: look at $ref"; fi
+rungs "$ref" ref-rungs.png
+for ((n = 0; n <= 12; n++)); do
+    rungs "$out/puzzle.png" rungs.png
+    diff=$(magick compare -metric MAE "$out/rungs.png" "$out/ref-rungs.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
+    ! awk -v d="$diff" 'BEGIN { exit !(d < 0.02) }' || break
+    printf 'A 6\nWAIT 90\nWINSHOT\n' >> "$out/run/orders"
+    picture $((n + 2))
 done
-/usr/bin/sleep 0.5  # (the picture is being written)
 kill $game 2> /dev/null || true
-[ -n "$shot" ] || { echo "no picture after 5 min"; tail -5 "$out/run/run.log"; exit 1; }
-magick "$shot" "$out/puzzle.png"
+echo "difference with the reference: $diff, after $n more presses"
+[ "$n" -le 12 ] || { echo "not the first puzzle: $out/puzzle.png"; exit 1; }
 # the graphics driver keeps its own cache in HOME, whatever the program, and Wine's sound its cookie
 if find "$out/home" -type f -not -path '*/.cache/mesa_shader_cache*' -not -path '*/.cache/radv_builtin_shaders*' \
     -not -path '*/.config/pulse/*' | grep .; then
     echo "it wrote outside its data folder"; exit 1
 fi
-if [ -f "$root/scratchpad/ref/puzzle.png" ]; then
-    diff=$(magick compare -metric MAE "$out/puzzle.png" "$root/scratchpad/ref/puzzle.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
-    awk -v d="$diff" 'BEGIN { print "difference with the reference: " d; exit !(d < 0.02) }' || { echo "not the first puzzle"; exit 1; }
-else echo "no reference: look at $out/puzzle.png"; fi
 echo ok
