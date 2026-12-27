@@ -1,9 +1,9 @@
 // Mods that change the game's files, without touching the player's copy.
 //
 // A mod is a folder in g_mods_dir with the layout the 3DS's own loaders use (LayeredFS): a romfs folder, at any depth,
-// whose files stand for the game's; one under a title id is only for that version of the game. In name order, so of two
-// mods with the same file the last one wins. Code (exefs, .ips) is not applied: nothing here runs ARM code that was not
-// translated.
+// whose files stand for the game's; one under a title id is only for that version of the game. Which are on and which wins
+// is the player's (recomp-menu's menu/mods.h, in mods.txt beside the folder). Code (exefs, .ips) is not applied: nothing
+// here runs ARM code that was not translated.
 #include "mods.h"
 
 #include <algorithm>
@@ -18,14 +18,18 @@
 namespace fsys = std::filesystem;
 
 namespace mods {
+rmenu::ModList &list() {
+    static rmenu::ModList mods(g_mods_dir, g_mods_dir + ".txt", true);  // (true: before it had an order, the last name won)
+    return mods;
+}
+
 std::map<std::string, std::string> replacements() {
     std::map<std::string, std::string> out;
     std::error_code ec;
     std::vector<fsys::path> mods;
     if (!g_mods_dir.empty())
-        for (const auto &e : fsys::directory_iterator(fsys::path((const char8_t *)g_mods_dir.c_str()), ec))
-            if (e.is_directory(ec)) mods.push_back(e.path());
-    std::sort(mods.begin(), mods.end());
+        for (const std::string &path : list().Paths()) mods.push_back(fsys::path((const char8_t *)path.c_str()));
+    std::reverse(mods.begin(), mods.end());  // the winning one is the last to say where a file is
     const auto utf8 = [](const fsys::path &p) {
         const auto s = p.generic_u8string();
         return std::string(s.begin(), s.end());

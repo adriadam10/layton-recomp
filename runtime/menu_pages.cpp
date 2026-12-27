@@ -7,6 +7,7 @@
 #include <filesystem>
 
 #include "kernel.h"
+#include "mods.h"
 #include "platform.h"
 #include "services/services.h"
 #include "settings.h"
@@ -110,7 +111,6 @@ const Phrase kWords[] = {
      "Cette copie est chiffrée. Il faut la version européenne ou américaine de Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP ou CTR-P-AVSE), déchiffrée.",
      "Diese Kopie ist verschlüsselt. Nötig ist das europäische oder amerikanische Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP oder CTR-P-AVSE), entschlüsselt.",
      "Questa copia è cifrata. Serve la versione europea o americana di Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP o CTR-P-AVSE), decifrata."},
-    {"Open the mods folder", "Abrir la carpeta de mods", "Ouvrir le dossier des mods", "Mod-Ordner öffnen", "Apri la cartella delle mod"},
     {"One folder for each mod, with its romfs inside; read at each start. The code of a mod is not applied.",
      "Una carpeta por mod, con su romfs dentro; se leen al abrir el juego. El código de un mod no se aplica.",
      "Un dossier par mod, avec son romfs à l'intérieur ; lus à chaque démarrage. Le code d'un mod n'est pas appliqué.",
@@ -301,9 +301,7 @@ std::vector<Row> updates(Menu &menu) {
 
 std::vector<Row> more_settings(Menu &) {
     std::vector<Row> rows{Link("clock", T("3DS clock"))};
-    if (!g_mods_dir.empty())
-        rows.push_back(Action("mods", T("Open the mods folder"), [] { platform::open_folder(g_mods_dir); },
-                              T("One folder for each mod, with its romfs inside; read at each start. The code of a mod is not applied.")));
+    if (!g_mods_dir.empty()) rows.push_back(ModsLink(mods::list()));
     if (update::packaged())
         rows.push_back(UpdateSwitch(g_settings.check_updates, [](int on) { g_settings.check_updates = on, settings_save(); }));
     return rows;
@@ -312,6 +310,10 @@ std::vector<Row> more_settings(Menu &) {
 Page page(const std::string &id, Menu &menu, const std::function<void()> &replaced) {
     if (id == "saves") return saves(menu, replaced);
     if (id == "clock") return clock_page();
+    if (IsModsPage(id))
+        return ModsPage(id, mods::list(), menu,
+                        {T("One folder for each mod, with its romfs inside; read at each start. The code of a mod is not applied."), {},
+                         [] { platform::open_folder(g_mods_dir); }});
     if (id.starts_with("backup:")) return backup(id.substr(7), menu, replaced);
     return {};
 }

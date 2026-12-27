@@ -60,8 +60,8 @@ Everything it writes goes to `~/.local/share/layton-recomp`, or `%LOCALAPPDATA%\
 saves (`user/`) and the logs (`logs/`). `--data DIR` moves it all.
 
 **Mods**: a folder for each one in `mods/`, there too, with the layout of the console's LayeredFS: `mods/NAME/romfs/...`, at any
-depth, takes the place of the game's files. They are read at each start, in name order; what a mod changes in the game's code
-(`code.ips`) is not applied.
+depth, takes the place of the game's files. They are read at each start. In the settings, "Mods" turns each one on or off and puts
+them in order: if two change the same file, the one above wins. What a mod changes in the game's code (`code.ips`) is not applied.
 
 | 3DS | Keyboard and mouse | Gamepad |
 |---|---|---|
