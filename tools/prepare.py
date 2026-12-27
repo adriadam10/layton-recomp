@@ -14,6 +14,7 @@ DIR: see app_data_dir() in runtime/platform_posix.cpp and platform_windows.cpp. 
 ready (written last) and logs/setup.log."""
 
 import argparse
+import contextlib
 import ctypes
 import hashlib
 import json
@@ -142,6 +143,19 @@ def jobs() -> int:
     return max(1, min(cpus, free_mib() // JOB_MIB))
 
 
+def put(new: Path, out: Path) -> None:
+    """NEW as OUT, also while a program that is still open uses the old one: Windows does not replace a library in use, but lets it be
+    renamed. After an update asked for from the game, that is the version before, which stays until this one is closed."""
+    for old in out.parent.glob(f"{out.name}.old*"):
+        with contextlib.suppress(OSError):  # (still in use)
+            old.unlink()
+    try:
+        new.replace(out)
+    except PermissionError:
+        out.rename(out.with_name(f"{out.name}.old{os.getpid()}"))
+        new.replace(out)
+
+
 def compile_code(cc: list[str], gen: Path, out: Path, log, env: dict) -> None:
     files = sorted(gen.glob("*.c"), key=lambda p: -p.stat().st_size)  # the largest first, so none is left for the end
     total, done = sum(p.stat().st_size for p in files), 0
@@ -167,7 +181,7 @@ def compile_code(cc: list[str], gen: Path, out: Path, log, env: dict) -> None:
     listing = gen / "link.rsp"  # (a backslash escapes in it)
     listing.write_text("\n".join(f'"{x.as_posix() if isinstance(x, Path) else x}"' for x in link))
     run([*cc, f"@{listing}"], log, env=env)
-    part.replace(out)
+    put(part, out)
 
 
 def build(args: argparse.Namespace, log) -> None:

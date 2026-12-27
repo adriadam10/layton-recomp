@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +73,31 @@ class Memory(unittest.TestCase):
             (root / "a/b/memory.max").write_text("max\n")
             self.assertEqual(prepare.capped_mib(str(cgroup), str(root)), 4096)
             self.assertIsNone(prepare.capped_mib(str(Path(tmp) / "none"), str(root)))
+
+
+class Put(unittest.TestCase):
+    def test_a_library_in_use_is_moved_away(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import prepare
+
+        with tempfile.TemporaryDirectory() as tmp:
+            new, out = Path(tmp) / "new", Path(tmp) / "layton.dll"
+            new.write_text("new")
+            out.write_text("old")
+            replace = Path.replace
+
+            def as_windows(self, to):  # (it refuses while the old one is loaded)
+                if to.exists():
+                    raise PermissionError(5, "Access is denied")
+                return replace(self, to)
+
+            with unittest.mock.patch.object(Path, "replace", as_windows):
+                prepare.put(new, out)
+            self.assertEqual(out.read_text(), "new")
+            self.assertEqual(len(list(Path(tmp).glob("layton.dll.old*"))), 1)
+            (Path(tmp) / "new").write_text("newer")
+            prepare.put(new, out)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["layton.dll"])
 
 
 class Versions(unittest.TestCase):

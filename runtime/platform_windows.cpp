@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <timeapi.h>
+#include <tlhelp32.h>
 
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
@@ -132,7 +133,21 @@ static std::wstring quoted(const std::string &arg) {
     return out.append(slashes, L'\\') + L"\"";
 }
 
-// Windows cannot replace a process: this one waits, and ends with the other's code
+// Every thread of this process but the calling one stops for good.
+static void stop_other_threads() {
+    const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (all == INVALID_HANDLE_VALUE) return;
+    THREADENTRY32 t{};
+    t.dwSize = sizeof t;
+    for (BOOL more = Thread32First(all, &t); more; more = Thread32Next(all, &t)) {
+        if (t.th32OwnerProcessID != GetCurrentProcessId() || t.th32ThreadID == GetCurrentThreadId()) continue;
+        if (const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, t.th32ThreadID)) SuspendThread(thread), CloseHandle(thread);
+    }
+    CloseHandle(all);
+}
+
+// Windows cannot replace a process: this one waits, and ends with the other's code. Its threads are stopped: a game's went on
+// playing out of sight, with a whole core, for as long as the other one was open.
 std::string become(const std::string &program, char *const *argv) {
     std::wstring line;
     for (; *argv; argv++) line += (line.empty() ? L"" : L" ") + quoted(*argv);
@@ -156,10 +171,12 @@ std::string become(const std::string &program, char *const *argv) {
         return last_error();
     AssignProcessToJobObject(job, pi.hProcess);
     ResumeThread(pi.hThread);
+    stop_other_threads();  // (from here on, nothing that takes a lock: one of them may have it)
     WaitForSingleObject(pi.hProcess, INFINITE);
     DWORD code = 1;
     GetExitCodeProcess(pi.hProcess, &code);
-    ExitProcess(code);
+    TerminateProcess(GetCurrentProcess(), code);
+    std::abort();
 }
 
 std::tm local_time(time_t t) {
