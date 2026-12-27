@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **The other European release and the American one work too**: `CTR-P-AVSP` (English, French, German and Dutch) and
+  `CTR-P-AVSE` (English, French and Spanish), besides `CTR-P-AVSZ`. Each one keeps its own saves (#1).
+- **Mods that change the game's files**: put each one in a folder of its own in `mods/`, with its `romfs` inside, as for the
+  console's LayeredFS. A mod's code (`code.ips`) is not applied.
+
 ## 1.1.0
 
 ### Changes

@@ -19,6 +19,7 @@ void rt_log_open(const std::string &path);
 // Called with the message before a fatal error exits (the frontend shows it in a dialog).
 extern void (*g_fatal_hook)(const char *msg);
 extern std::string g_save_base;  // save/, or user/ in the player's data folder
+extern std::string g_mods_dir;   // mods/ in the player's data folder, or RECOMP_MODS; empty: no mods
 extern int g_verbose;
 extern u64 g_frame;  // VBlanks since boot (for logs)
 #define VLOG(...) do { if (g_verbose) rt_log(__VA_ARGS__); } while (0)

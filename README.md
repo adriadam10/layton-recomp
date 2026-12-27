@@ -30,7 +30,13 @@ played through yet: expect problems, and [report them](https://github.com/adriad
 
 - **Windows 10 (version 1903) or 11, or Linux** from 2022 or newer (glibc 2.35), x86-64, with a graphics card that has
   Vulkan 1.3.
-- **European release only**: `CTR-P-AVSZ`, in English, French, German, Italian or Spanish.
+- **The European or the American release**, each with its own saves:
+
+  | Copy | Languages |
+  |---|---|
+  | Europe, `CTR-P-AVSZ` | English, French, German, Italian, Spanish |
+  | Europe, `CTR-P-AVSP` | English, French, German, Dutch |
+  | America, `CTR-P-AVSE` | English, French, Spanish |
 
 ## Playing
 
@@ -52,6 +58,10 @@ up that way, and `--play` skips the start screen.
 
 Everything it writes goes to `~/.local/share/layton-recomp`, or `%LOCALAPPDATA%\layton-recomp` on Windows: the game, your
 saves (`user/`) and the logs (`logs/`). `--data DIR` moves it all.
+
+**Mods**: a folder for each one in `mods/`, there too, with the layout of the console's LayeredFS: `mods/NAME/romfs/...`, at any
+depth, takes the place of the game's files. They are read at each start, in name order; what a mod changes in the game's code
+(`code.ips`) is not applied.
 
 | 3DS | Keyboard and mouse | Gamepad |
 |---|---|---|

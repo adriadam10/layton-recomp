@@ -16,6 +16,7 @@ using Handle = u32;
 
 namespace kernel {
 std::string save_root();  // <save base>/<title id>: saves, log.txt
+std::string settings_file();  // settings.ini, the same for every version of the game
 u32 alloc_linear(u32 size);  // (lock held) linear heap memory for HLE objects the GPU may read (0 if none)
 
 constexpr u32 RES_OK = 0;

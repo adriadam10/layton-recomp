@@ -12,6 +12,7 @@
 
 #include "gfx/draw.h"
 #include "rt.h"
+#include "versions.h"
 #define XXH_INLINE_ALL
 #include "xxhash/xxhash.h"
 
@@ -355,11 +356,11 @@ bool tracing() {
 void trace(u64 frames) { trace_until = g_frame + frames; }
 
 void capture_init() {
-    rt_add_dispatch_hook(kLoadProgram, on_program);
-    rt_add_dispatch_hook(kDraw, on_draw);
-    rt_add_dispatch_hook(kGroupRepeat, on_group_repeat);
-    rt_add_dispatch_hook(kGroupRecord, on_group_record);
-    rt_add_dispatch_hook(kGroupEnd, on_group_end);
+    rt_add_dispatch_hook(versions::at(kLoadProgram), on_program);
+    rt_add_dispatch_hook(versions::at(kDraw), on_draw);
+    rt_add_dispatch_hook(versions::at(kGroupRepeat), on_group_repeat);
+    rt_add_dispatch_hook(versions::at(kGroupRecord), on_group_record);
+    rt_add_dispatch_hook(versions::at(kGroupEnd), on_group_end);
 }
 
 std::vector<std::shared_ptr<const Draw>> take_draws(u32 address, u32 size) {

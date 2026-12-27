@@ -25,9 +25,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+import versions
+
 ROOT = Path(__file__).resolve().parents[1]  # the repository, or setup/src in a package
-TITLE = "0004000000100600"
-NEEDED = "It has to be the European Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decrypted."
+NEEDED = "It has to be Professor Layton vs. Phoenix Wright: Ace Attorney, European or American (CTR-P-AVSZ, CTR-P-AVSP or CTR-P-AVSE), decrypted."
 WINDOWS = os.name == "nt"
 MODULE = "layton.dll" if WINDOWS else "layton.so"
 FLAGS = ["-O2", "-w", "-ffp-contract=off", "-fno-strict-aliasing", "-std=gnu11", *([] if WINDOWS else ["-fPIC"])]
@@ -74,7 +75,7 @@ def header(game: Path) -> bytes:
     if head[0x100:0x104] != b"NCCH":
         raise WrongInput(f"This is not a 3DS game file. {NEEDED}")
     title = f"{int.from_bytes(head[0x118:0x120], 'little'):016x}"
-    if title != TITLE:
+    if title not in versions.VERSIONS:
         raise WrongInput(f"This is another game or another region. {NEEDED}")
     if not head[0x18F] & 4:
         raise WrongInput(f"This copy is encrypted. {NEEDED}")
@@ -199,20 +200,21 @@ def build(args: argparse.Namespace, log) -> None:
                 say(0.1 * float(text.split()[1]), "Copying the game's files")
 
         run([*python, ROOT / "tools/extract.py", args.game, game, "--no-unpack"], log, copied)
-        if json.loads((game / "info.json").read_text())["program_id"] != TITLE:
+        if json.loads((game / "info.json").read_text())["program_id"] not in versions.VERSIONS:
             shutil.rmtree(game)
             raise WrongInput(f"This is another game or another region. {NEEDED}")
+    title = json.loads((game / "info.json").read_text())["program_id"]
     say(0.1, "Translating the game's code")
-    lists = ROOT / "games" / TITLE
+    functions, dispatched = versions.lists(title, gen)
     translate = [*python, "-m", "tools.recomp.gen", game, gen]
-    run([*translate, "--extra", lists / "functions.txt", "--dispatched", lists / "dispatched.txt"], log)
+    run([*translate, "--extra", functions, "--dispatched", dispatched], log)
     say(0.28, "Translating the game's shaders")
     run([*python, ROOT / "tools/shaders.py", game, gen, args.program], log)
     say(0.3, "Compiling the game's code")
     env = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": str(work / "zig"), "ZIG_LOCAL_CACHE_DIR": str(work / "zig")}
     compile_code(args.cc, gen, data / MODULE, log, env)
     shutil.rmtree(work, ignore_errors=WINDOWS)  # (an antivirus may still be reading a file there)
-    (data / "user" / TITLE).mkdir(parents=True, exist_ok=True)  # RecompLauncher writes settings.ini there before a run
+    (data / "user" / versions.FIRST).mkdir(parents=True, exist_ok=True)  # RecompLauncher writes settings.ini there before a run
     made.write_text(json.dumps(want))
     (data / "ready").write_text(version)
     say(1, "Ready to play")

@@ -7,6 +7,7 @@
 #include "../loader.h"
 #include "../settings.h"
 #include "../service.h"
+#include "../versions.h"
 #include "services.h"
 
 namespace kernel {
@@ -19,7 +20,7 @@ int cfg_language() {
     static const int system = [] {
         int n = 0, found = 1;
         SDL_Locale **all = SDL_GetPreferredLocales(&n);
-        const std::string_view known[] = {"", "en", "fr", "de", "it", "es"};
+        const std::string_view known[] = {"", "en", "fr", "de", "it", "es", "", "", "nl"};
         for (int i = 0; i < n && found == 1; i++) {
             const auto at = std::find(std::begin(known), std::end(known), all[i]->language);
             if (at != std::end(known)) { found = int(at - known); break; }
@@ -28,6 +29,12 @@ int cfg_language() {
         return found;
     }();
     return system;
+}
+
+// What the game is told: a version without the player's language speaks English.
+static int game_language() {
+    const int l = cfg_language();
+    return versions::speaks(l) ? l : 1;
 }
 
 static u32 cfg_region() {
@@ -77,7 +84,7 @@ static void fill_block(u32 id, u32 dst, u32 size) {
         if (size >= 2) { w8(dst, 1); w8(dst + 1, 1); }
         break;
     case 0x000A0002:  // language
-        w8(dst, (u8)cfg_language());
+        w8(dst, (u8)game_language());
         break;
     case 0x000B0000:  // country
         if (size >= 4) { w8(dst + 2, 2); w8(dst + 3, cfg_country().code); }

@@ -1,0 +1,10 @@
+# The versions of the game this runs, one a line: title id, product code, its languages (the console's numbers: 1 English,
+# 2 French, 3 German, 4 Italian, 5 Spanish, 8 Dutch) and, if its functions are not where the first one has them, the
+# stretch that is moved: from, to (not included) and by how many bytes.
+#
+# The three are the same code (27/12/2026, compared word by word). The lists of 0004000000100600/ and the addresses in
+# runtime/ are the first version's; tools/versions.py and runtime/versions.cpp move them for the others. The data is in
+# the same place in all of them.
+0004000000100600 CTR-P-AVSZ 1,2,3,4,5
+0004000000100500 CTR-P-AVSP 1,2,3,8
+0004000000100700 CTR-P-AVSE 1,2,5 2da8c4 3134d8 4

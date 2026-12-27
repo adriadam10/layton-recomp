@@ -17,11 +17,10 @@ namespace fs = std::filesystem;
 
 Settings g_settings;
 
-static std::string settings_path() { return kernel::save_root() + "/settings.ini"; }
 static int player_speed = 100;  // the file's, while RECOMP_SPEED replaces it
 
 void settings_load() {
-    std::ifstream f(settings_path());
+    std::ifstream f(kernel::settings_file());
     std::map<std::string, std::string> kv;
     for (std::string line; std::getline(f, line);) {
         size_t eq = line.find('=');
@@ -66,7 +65,7 @@ void settings_load() {
     // RECOMP_SPEED=<percent>: game speed for this run, never written (tests: e.g. 400 plays intros four times faster)
     if (const char *speed = getenv("RECOMP_SPEED")) s.speed = std::clamp(atoi(speed), 25, 2000);
     s.volume = std::clamp(s.volume, 0, 100);
-    s.language = std::clamp(s.language, 0, 5);
+    if (s.language < 0 || (s.language > 5 && s.language != 8)) s.language = 0;  // (8: Dutch)
     s.aim_speed = std::clamp(s.aim_speed, 25, 400);
     s.pip = std::clamp(s.pip, 0, 2);
     s.pip_corner = std::clamp(s.pip_corner, 0, 3);
@@ -76,7 +75,7 @@ void settings_load() {
 
 void settings_save() {
     const Settings &s = g_settings;
-    std::ofstream f(settings_path());
+    std::ofstream f(kernel::settings_file());
     f << "# written by the in-game menu (Esc)\n"
       << "layout=" << s.layout
       << "\nfullscreen=" << s.fullscreen << "\nsplit=" << s.split << "\nfullscreen2=" << s.fullscreen2

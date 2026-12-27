@@ -172,7 +172,7 @@ static const GuestEntry *lookup_cached(u32 addr) {
 
 static const GuestEntry *dispatch_miss(CPU *c) {
     u32 addr = c->pc;
-    FILE *f = fopen((g_save_base + "/missing_functions.txt").c_str(), "a");
+    FILE *f = fopen((kernel::save_root() + "/missing_functions.txt").c_str(), "a");
     if (f) {
         fprintf(f, "0x%08x\n", addr);
         fclose(f);
@@ -181,7 +181,7 @@ static const GuestEntry *dispatch_miss(CPU *c) {
         FATAL("jump to %08x (lr=%08x sp=%08x r0=%08x r1=%08x r2=%08x r3=%08x r4=%08x)\n", addr, c->r[14], c->r[13],
               c->r[0], c->r[1], c->r[2], c->r[3], c->r[4]);
     FATAL("no recompiled code at 0x%08x (lr=%08x sp=%08x r0=%08x); added to %s/missing_functions.txt\n", addr,
-          c->r[14], c->r[13], c->r[0], g_save_base.c_str());
+          c->r[14], c->r[13], c->r[0], kernel::save_root().c_str());
 }
 
 static int trace_left = -1;

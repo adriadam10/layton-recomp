@@ -4,7 +4,7 @@
 set -e
 D=data/layton; G=generated/layton; L=games/0004000000100600
 # fold in code that a run found missing
-for M in save/missing_functions.txt "${XDG_DATA_HOME:-$HOME/.local/share}/layton-recomp/user/missing_functions.txt"; do
+for M in save/0004000000100600/missing_functions.txt "${XDG_DATA_HOME:-$HOME/.local/share}/layton-recomp/user/0004000000100600/missing_functions.txt"; do
   [ -f "$M" ] && sort -u "$M" >> $L/functions.txt && rm "$M"
 done
 sort -u -o $L/functions.txt $L/functions.txt

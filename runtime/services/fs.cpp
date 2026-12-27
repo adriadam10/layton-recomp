@@ -7,7 +7,9 @@
 
 #include "../hostfile.h"
 #include "../loader.h"
+#include "../mods.h"
 #include "../service.h"
+#include "../versions.h"
 #include "services.h"
 
 namespace stacks {
@@ -34,11 +36,14 @@ static const u32 ERR_UNSUPPORTED = fs_err(760, 6, 28);
 extern std::string g_save_base;
 namespace kernel {
 
-std::string save_root() {
+static std::string title_folder(u64 title) {
     char tid[32];
-    snprintf(tid, sizeof tid, "%016llx", (unsigned long long)g_game.program_id);
+    snprintf(tid, sizeof tid, "%016llx", (unsigned long long)title);
     return g_save_base + "/" + std::string(tid);
 }
+std::string save_root() { return title_folder(g_game.program_id); }
+// (in the first version's folder: RecompLauncher edits it there, whichever copy the player has)
+std::string settings_file() { return title_folder(versions::kFirst) + "/settings.ini"; }
 
 }  // namespace kernel
 namespace kernel {
@@ -217,7 +222,7 @@ static void build_romfs_index() {
         }
     };
     walk(0, "");
-    if (const char *rp = getenv("RECOMP_ROMFS_REPLACE")) {
+    if (const auto replaced = mods::replacements(); !replaced.empty()) {
         std::map<std::string, u32> entry;
         std::function<void(u32, std::string)> walk2 = [&](u32 d, std::string path) {
             for (u32 f = u32at(dm, d + 12); f != 0xFFFFFFFF; f = u32at(fm, f + 4))
@@ -227,16 +232,11 @@ static void build_romfs_index() {
         };
         walk2(0, "");
         u64 end = (romfs_size + 0xFFF) & ~0xFFFull;
-        std::string spec = rp;
-        for (size_t pos = 0; pos < spec.size();) {
-            size_t e = spec.find(',', pos);
-            std::string item = spec.substr(pos, e == std::string::npos ? std::string::npos : e - pos);
-            pos = e == std::string::npos ? spec.size() : e + 1;
-            size_t eq = item.find('=');
-            auto it = eq == std::string::npos ? entry.end() : entry.find(item.substr(0, eq));
-            int fd = eq == std::string::npos ? -1 : hostfile::open(item.substr(eq + 1).c_str(), O_RDONLY);
-            if (it == entry.end() || fd < 0) {
-                LOG("[fs] romfs replace: cannot use '%s'\n", item.c_str());
+        for (const auto &[path, file] : replaced) {
+            const auto it = entry.find(path);
+            const int fd = it == entry.end() ? -1 : hostfile::open(file.c_str(), O_RDONLY);
+            if (fd < 0) {
+                LOG("[fs] romfs replace: %s %s\n", path.c_str(), it == entry.end() ? "is not in the game" : "cannot be read");
                 continue;
             }
             const u64 sz = hostfile::size(fd);
@@ -247,7 +247,7 @@ static void build_romfs_index() {
             memcpy(p.bytes, &fo, 8);
             memcpy(p.bytes + 8, &sz, 8);
             romfs_patches.push_back(p);
-            LOG("[fs] romfs replace: %s <- %s\n", it->first.c_str(), item.substr(eq + 1).c_str());
+            LOG("[fs] romfs replace: %s <- %s\n", path.c_str(), file.c_str());
             end = (end + sz + 0xFFF) & ~0xFFFull;
         }
         romfs_size = end;

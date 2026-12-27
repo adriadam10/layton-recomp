@@ -166,6 +166,7 @@
 #include "kernel.h"
 #include "loader.h"
 #include "update.h"
+#include "versions.h"
 
 // the game's classes (tools/recomp/rtti.py), for symbols
 // from the game's code module (set_game_classes)
@@ -1169,9 +1170,13 @@ bool load() {
     std::string path;
     if (const char *p = getenv("RECOMP_PROFILE")) path = p;
     else {
-        char tid[20];
-        snprintf(tid, sizeof tid, "%016llx", (unsigned long long)g_game.program_id);
-        for (const auto &p : {g_game.dir + "/profile.txt", update::source_file(std::string("games/") + tid + "/profile.txt")})
+        const auto of = [](u64 title) {
+            char tid[20];
+            snprintf(tid, sizeof tid, "%016llx", (unsigned long long)title);
+            return update::source_file(std::string("games/") + tid + "/profile.txt");
+        };
+        // (a version without its own takes the first one's: the data is in the same place in all of them)
+        for (const auto &p : {g_game.dir + "/profile.txt", of(g_game.program_id), of(versions::kFirst)})
             if (FILE *f = fopen(p.c_str(), "r")) {
                 fclose(f);
                 path = p;

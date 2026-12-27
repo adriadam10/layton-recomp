@@ -74,14 +74,31 @@ class Memory(unittest.TestCase):
             self.assertIsNone(prepare.capped_mib(str(Path(tmp) / "none"), str(root)))
 
 
+class Versions(unittest.TestCase):
+    def test_the_lists_of_a_moved_version(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import versions
+
+        with tempfile.TemporaryDirectory() as tmp:
+            read = lambda title: [
+                [int(w, 16) for w in p.read_text().split()] for p in versions.lists(title, Path(tmp))
+            ]
+            first, dutch, american = (read(f"0004000000100{n}00") for n in (6, 5, 7))
+        self.assertEqual(first, dutch)
+        moved = lambda a: a + 4 if 0x2DA8C4 <= a < 0x3134D8 else a
+        self.assertEqual([[moved(a) for a in names] for names in first], american)
+        self.assertIn(0x2EE430, american[1])  # the end of a group of draws
+        self.assertIn(0x20B08C, american[1])  # drawing: before the stretch
+
+
 class Manifest(unittest.TestCase):
     def test_same_title_and_paths(self):
         sys.path.insert(0, str(ROOT / "tools"))
-        import prepare
+        import versions
 
         m = json.loads((ROOT / "packaging/recomplauncher.json").read_text())
-        self.assertEqual(m["inputs"][0]["check"]["ids"], [prepare.TITLE])
-        self.assertTrue(all(prepare.TITLE in p for p in m["saves"]))
+        self.assertEqual(m["inputs"][0]["check"]["ids"], list(versions.VERSIONS))
+        self.assertTrue(all(any(f"/{t}/" in p for t in versions.VERSIONS) for p in m["saves"]))
 
 
 if __name__ == "__main__":

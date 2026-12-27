@@ -19,15 +19,17 @@ namespace {
 const Phrase kWords[] = {
     {"Recompiled for PC", "Recompilado para PC", "Recompilé pour PC", "Für den PC rekompiliert", "Ricompilato per PC"},
     // recomplauncher.json
-    {"Your decrypted copy of the European release, CTR-P-AVSZ (.3ds, .cci, .cxi or .cia)",
-     "Tu copia descifrada de la versión europea, CTR-P-AVSZ (.3ds, .cci, .cxi o .cia)",
-     "Votre copie déchiffrée de la version européenne, CTR-P-AVSZ (.3ds, .cci, .cxi ou .cia)",
-     "Deine entschlüsselte Kopie der europäischen Version, CTR-P-AVSZ (.3ds, .cci, .cxi oder .cia)",
-     "La tua copia decifrata della versione europea, CTR-P-AVSZ (.3ds, .cci, .cxi o .cia)"},
+    {"Your decrypted copy of the European or American release: CTR-P-AVSZ, AVSP or AVSE (.3ds, .cci, .cxi or .cia)",
+     "Tu copia descifrada de la versión europea o la americana: CTR-P-AVSZ, AVSP o AVSE (.3ds, .cci, .cxi o .cia)",
+     "Votre copie déchiffrée de la version européenne ou américaine : CTR-P-AVSZ, AVSP ou AVSE (.3ds, .cci, .cxi ou .cia)",
+     "Deine entschlüsselte Kopie der europäischen oder amerikanischen Version: CTR-P-AVSZ, AVSP oder AVSE (.3ds, .cci, .cxi oder .cia)",
+     "La tua copia decifrata della versione europea o americana: CTR-P-AVSZ, AVSP o AVSE (.3ds, .cci, .cxi o .cia)"},
     {"Language", "Idioma", "Langue", "Sprache", "Lingua"},
-    {"The game's texts and voices, from its next start.", "Los textos y las voces del juego, desde la próxima vez que se abra.",
-     "Les textes et les voix du jeu, à son prochain démarrage.", "Texte und Stimmen des Spiels, ab dem nächsten Start.",
-     "I testi e le voci del gioco, dal prossimo avvio."},
+    {"The game's texts and voices, from its next start. In English if your copy does not have it.",
+     "Los textos y las voces del juego, desde la próxima vez que se abra. En inglés si tu copia no lo tiene.",
+     "Les textes et les voix du jeu, à son prochain démarrage. En anglais si votre copie ne l'a pas.",
+     "Texte und Stimmen des Spiels, ab dem nächsten Start. Auf Englisch, wenn deine Kopie sie nicht hat.",
+     "I testi e le voci del gioco, dal prossimo avvio. In inglese se la tua copia non la ha."},
     {"System's", "El del sistema", "Celle du système", "Wie das System", "Quella del sistema"},
     {"Picture", "Imagen", "Image", "Bild", "Immagine"},
     {"Sound", "Sonido", "Son", "Ton", "Audio"},
@@ -93,21 +95,27 @@ const Phrase kWords[] = {
     {"Compiling the game's code", "Compilar", "Compilation", "Kompilieren", "Compilazione"},
     {"The file cannot be read.", "El archivo no se puede leer.", "Le fichier ne peut pas être lu.", "Die Datei kann nicht gelesen werden.",
      "Il file non può essere letto."},
-    {"This is not a 3DS game file. It has to be the European Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decrypted.",
-     "Ese archivo no es un juego de 3DS. Tiene que ser Professor Layton vs. Phoenix Wright: Ace Attorney, el europeo (CTR-P-AVSZ), descifrado.",
-     "Ce fichier n'est pas un jeu 3DS. Il faut la version européenne de Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), déchiffrée.",
-     "Diese Datei ist kein 3DS-Spiel. Nötig ist das europäische Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), entschlüsselt.",
-     "Questo file non è un gioco per 3DS. Serve la versione europea di Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decifrata."},
-    {"This is another game or another region. It has to be the European Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decrypted.",
-     "Es otro juego o de otra región. Tiene que ser Professor Layton vs. Phoenix Wright: Ace Attorney, el europeo (CTR-P-AVSZ), descifrado.",
-     "C'est un autre jeu ou une autre région. Il faut la version européenne de Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), déchiffrée.",
-     "Das ist ein anderes Spiel oder eine andere Region. Nötig ist das europäische Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), entschlüsselt.",
-     "È un altro gioco o un'altra regione. Serve la versione europea di Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decifrata."},
-    {"This copy is encrypted. It has to be the European Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decrypted.",
-     "Esta copia está cifrada. Tiene que ser Professor Layton vs. Phoenix Wright: Ace Attorney, el europeo (CTR-P-AVSZ), descifrado.",
-     "Cette copie est chiffrée. Il faut la version européenne de Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), déchiffrée.",
-     "Diese Kopie ist verschlüsselt. Nötig ist das europäische Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), entschlüsselt.",
-     "Questa copia è cifrata. Serve la versione europea di Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ), decifrata."},
+    {"This is not a 3DS game file. It has to be Professor Layton vs. Phoenix Wright: Ace Attorney, European or American (CTR-P-AVSZ, CTR-P-AVSP or CTR-P-AVSE), decrypted.",
+     "Ese archivo no es un juego de 3DS. Tiene que ser Professor Layton vs. Phoenix Wright: Ace Attorney, el europeo o el americano (CTR-P-AVSZ, CTR-P-AVSP o CTR-P-AVSE), descifrado.",
+     "Ce fichier n'est pas un jeu 3DS. Il faut la version européenne ou américaine de Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP ou CTR-P-AVSE), déchiffrée.",
+     "Diese Datei ist kein 3DS-Spiel. Nötig ist das europäische oder amerikanische Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP oder CTR-P-AVSE), entschlüsselt.",
+     "Questo file non è un gioco per 3DS. Serve la versione europea o americana di Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP o CTR-P-AVSE), decifrata."},
+    {"This is another game or another region. It has to be Professor Layton vs. Phoenix Wright: Ace Attorney, European or American (CTR-P-AVSZ, CTR-P-AVSP or CTR-P-AVSE), decrypted.",
+     "Es otro juego o de otra región. Tiene que ser Professor Layton vs. Phoenix Wright: Ace Attorney, el europeo o el americano (CTR-P-AVSZ, CTR-P-AVSP o CTR-P-AVSE), descifrado.",
+     "C'est un autre jeu ou une autre région. Il faut la version européenne ou américaine de Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP ou CTR-P-AVSE), déchiffrée.",
+     "Das ist ein anderes Spiel oder eine andere Region. Nötig ist das europäische oder amerikanische Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP oder CTR-P-AVSE), entschlüsselt.",
+     "È un altro gioco o un'altra regione. Serve la versione europea o americana di Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP o CTR-P-AVSE), decifrata."},
+    {"This copy is encrypted. It has to be Professor Layton vs. Phoenix Wright: Ace Attorney, European or American (CTR-P-AVSZ, CTR-P-AVSP or CTR-P-AVSE), decrypted.",
+     "Esta copia está cifrada. Tiene que ser Professor Layton vs. Phoenix Wright: Ace Attorney, el europeo o el americano (CTR-P-AVSZ, CTR-P-AVSP o CTR-P-AVSE), descifrado.",
+     "Cette copie est chiffrée. Il faut la version européenne ou américaine de Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP ou CTR-P-AVSE), déchiffrée.",
+     "Diese Kopie ist verschlüsselt. Nötig ist das europäische oder amerikanische Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP oder CTR-P-AVSE), entschlüsselt.",
+     "Questa copia è cifrata. Serve la versione europea o americana di Professor Layton vs. Phoenix Wright: Ace Attorney (CTR-P-AVSZ, CTR-P-AVSP o CTR-P-AVSE), decifrata."},
+    {"Open the mods folder", "Abrir la carpeta de mods", "Ouvrir le dossier des mods", "Mod-Ordner öffnen", "Apri la cartella delle mod"},
+    {"One folder for each mod, with its romfs inside; read at each start. The code of a mod is not applied.",
+     "Una carpeta por mod, con su romfs dentro; se leen al abrir el juego. El código de un mod no se aplica.",
+     "Un dossier par mod, avec son romfs à l'intérieur ; lus à chaque démarrage. Le code d'un mod n'est pas appliqué.",
+     "Ein Ordner pro Mod mit seinem romfs darin; gelesen bei jedem Start. Der Code einer Mod wird nicht angewendet.",
+     "Una cartella per ogni mod, con il suo romfs dentro; lette a ogni avvio. Il codice di una mod non viene applicato."},
     // saves
     {"No save yet", "Aún no hay ninguna", "Aucune pour l'instant", "Noch keiner", "Ancora nessuno"},
     {"Current save", "Partida actual", "Sauvegarde actuelle", "Aktueller Spielstand", "Salvataggio attuale"},
@@ -294,7 +302,7 @@ const Manifest &manifest() {
     return m;
 }
 
-std::string settings_file() { return kernel::save_root() + "/settings.ini"; }
+std::string settings_file() { return kernel::settings_file(); }
 
 std::string last_save() {
     const time_t t = save_time();
@@ -327,6 +335,9 @@ std::vector<Row> updates(Menu &menu) {
 
 std::vector<Row> more_settings(Menu &) {
     std::vector<Row> rows{Link("clock", T("3DS clock"))};
+    if (!g_mods_dir.empty())
+        rows.push_back(Action("mods", T("Open the mods folder"), [] { platform::open_folder(g_mods_dir); },
+                              T("One folder for each mod, with its romfs inside; read at each start. The code of a mod is not applied.")));
     if (update::packaged())
         rows.push_back(Toggle("check_updates", T("Check for new versions"), g_settings.check_updates, [](int on) { g_settings.check_updates = on, settings_save(); },
                               T("At each start, it asks GitHub for the latest version. Nothing else is sent.")));

@@ -13,6 +13,7 @@
 | `update_try.py` | Tries that update from end to end with two packages and a server of its own |
 | `winecc.py` | The compiler `tryout.sh` gives a Windows package in Wine, where zig for Windows does not run: the same zig, for Linux |
 | `release.sh` | Releases a version: builds the packages, tries them with `tryout.sh`, waits for the CI and pushes the tag that publishes it |
+| `versions.py` | The versions of the game (`games/versions.txt`), and the translator's lists of functions for each one |
 | `run.sh` | A hidden, deterministic run, with screenshots |
 | `play.sh` | A hidden run past the title and the name keyboard, into the story, listing what could not be drawn |
 | `live.sh` | A hidden run that stays open and takes orders: `start`, `do` (press and take the picture) and `stop` |

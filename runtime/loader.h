@@ -15,6 +15,7 @@ struct GameInfo {
 };
 extern GameInfo g_game;
 
+void find_title(const std::string &dir);  // sets program_id, to find its saves before the game is loaded
 void load_game(const std::string &dir);
 std::string smdh_title(const std::string &path);  // an SMDH's English (else Japanese) short title, as UTF-8
 std::vector<u32> smdh_icon(const std::string &path);  // its 48x48 icon as RGBA (empty without one)

@@ -4,7 +4,7 @@ Read this before changing layton-recomp with an AI agent.
 
 ## What this is
 
-A static recompilation of *Professor Layton vs. Phoenix Wright: Ace Attorney* (3DS, Europe) to a native program for Windows and Linux.
+A static recompilation of *Professor Layton vs. Phoenix Wright: Ace Attorney* (3DS, Europe and America) to a native program for Windows and Linux.
 What is in each folder: [README.md](README.md#building-from-source). The recompiler and the runtime come from
 [nathsou/3dsrecomp](https://github.com/nathsou/3dsrecomp) (EUPL-1.2), without its emulated GPU.
 
@@ -20,6 +20,13 @@ What is in each folder: [README.md](README.md#building-from-source). The recompi
   a setting turns it off, and under RecompLauncher it does not run.
 - **Licences.** Name the project, its licence and the commit of any code taken from it. It has to be compatible with the EUPL-1.2;
   from projects without a licence, ideas only.
+
+## The three versions of the game
+
+They are the same code, with a few functions moved in the American one ([games/versions.txt](games/versions.txt)). Every address
+in this repository is the first version's (`CTR-P-AVSZ`): in the runtime, a function goes through `versions::at()`; data needs
+nothing. `tools/regen.sh` builds the first one; for another, `tools/prepare.py --program build/layton-recomp --cc clang
+--game=COPY --data DIR` and then `build/layton-recomp --play --data DIR`.
 
 ## Testing
 

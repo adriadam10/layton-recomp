@@ -6,6 +6,7 @@
 #include <fstream>
 
 #include "host/launcher.h"
+#include "loader.h"
 #include "menu_pages.h"
 #include "rt.h"
 #include "settings.h"
@@ -40,7 +41,10 @@ void run(const std::string &data, bool straight) {
     };
     app.changed = [] { settings_load(); };
     app.language = pages::language;
-    app.last_save = pages::last_save;
+    app.last_save = [data] {
+        find_title(data + "/game");  // (another version may have been set up since)
+        return pages::last_save();
+    };
     app.news = pages::updates;
     app.more_settings = pages::more_settings;
     app.page = [](const std::string &id, rmenu::Menu &menu) { return pages::page(id, menu, [&menu] { menu.Home(); }); };

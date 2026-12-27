@@ -26,6 +26,7 @@
 namespace fs = std::filesystem;
 
 std::string g_save_base = "save";
+std::string g_mods_dir;
 char **g_argv;  // for restarting the game from the menu
 bool g_player;
 static std::string g_log = "log.txt";
@@ -118,14 +119,17 @@ int main(int argc, char **argv) {
         dir = data + "/game";
         code = data + "/" CODE_MODULE;
         g_save_base = data + "/user";
+        g_mods_dir = data + "/mods";
+        fs::create_directories(g_mods_dir);
         g_log = data + "/logs/layton.log";
         g_fatal_hook = fatal_dialog;
         fs::create_directories(data + "/logs");
         rt_log_open(g_log);
     }
     if (const char *v = getenv("RECOMP_VERBOSE")) g_verbose = atoi(v);
+    if (const char *v = getenv("RECOMP_MODS")) g_mods_dir = v;
     if (g_player) {
-        g_game.program_id = 0x0004000000100600;  // (its saves and settings are found before the game is loaded)
+        find_title(dir);
         settings_load();
         update::start();
         if (!straight || !launcher::ready(data)) launcher::run(data, straight);
@@ -134,6 +138,7 @@ int main(int argc, char **argv) {
     mem::init();
     load_game(dir);
     fs::create_directories(kernel::save_root());
+    fs::create_directories(fs::path(kernel::settings_file()).parent_path());
     if (!g_player) rt_log_open(g_log = kernel::save_root() + "/log.txt");
     settings_load();
     save_auto_backup();

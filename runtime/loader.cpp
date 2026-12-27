@@ -1,5 +1,6 @@
 // Loads an extracted game (exheader + code.bin) into guest memory and sets up the kernel pages.
 #include "loader.h"
+#include "versions.h"
 
 #include <ctime>
 #include <fstream>
@@ -131,6 +132,11 @@ static int smdh_region(const std::string &path) {
     if (bits & 4) return 2;
     if (bits & 2) return 1;
     return __builtin_ctz(bits & 0x7F);
+}
+
+void find_title(const std::string &dir) {
+    std::ifstream f(dir + "/exheader.bin", std::ios::binary);
+    if (!f.seekg(0x200).read((char *)&g_game.program_id, 8)) g_game.program_id = versions::kFirst;  // (no game yet)
 }
 
 void load_game(const std::string &dir) {

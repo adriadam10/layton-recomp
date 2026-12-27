@@ -6,9 +6,9 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your decrypted copy of the European release, CTR-P-AVSZ (.3ds, .cci, .cxi or .cia)",
+      "label": "Your decrypted copy of the European or American release: CTR-P-AVSZ, AVSP or AVSE (.3ds, .cci, .cxi or .cia)",
       "formats": [{ "type": "file", "extensions": ["3ds", "cci", "cxi", "cia"] }],
-      "check": { "ids": ["0004000000100600"] }
+      "check": { "ids": ["0004000000100600", "0004000000100500", "0004000000100700"] }
     }
   ],
   "start": {
@@ -28,24 +28,30 @@
   "saves": [
     "{data}/user/0004000000100600/savedata",
     "{data}/user/0004000000100600/extdata",
-    "{data}/user/0004000000100600/settings.ini"
+    "{data}/user/0004000000100600/settings.ini",
+    "{data}/user/0004000000100500/savedata",
+    "{data}/user/0004000000100500/extdata",
+    "{data}/user/0004000000100700/savedata",
+    "{data}/user/0004000000100700/extdata"
   ],
   "folders": {
     "game": [{ "path": "{data}/game" }],
-    "logs": [{ "path": "{data}/logs" }]
+    "logs": [{ "path": "{data}/logs" }],
+    "mods": [{ "path": "{data}/mods" }]
   },
   "settings": [
     {
       "id": "language",
       "label": "Language",
-      "help": "The game's texts and voices, from its next start.",
+      "help": "The game's texts and voices, from its next start. In English if your copy does not have it.",
       "choices": [
         { "label": "System's", "set": { "language": "0" } },
         { "label": "English", "set": { "language": "1" } },
         { "label": "Français", "set": { "language": "2" } },
         { "label": "Deutsch", "set": { "language": "3" } },
         { "label": "Italiano", "set": { "language": "4" } },
-        { "label": "Español", "set": { "language": "5" } }
+        { "label": "Español", "set": { "language": "5" } },
+        { "label": "Nederlands", "set": { "language": "8" } }
       ],
       "defaults": { "language": "0" }
     },
@@ -158,5 +164,5 @@
       "storage": "4 GB"
     }
   },
-  "mods": false
+  "mods": { "loader": "folder", "starts_with": ["romfs", "luma", "exefs"] }
 }
