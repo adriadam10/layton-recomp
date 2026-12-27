@@ -6,6 +6,7 @@
 # Usage: tools/release.sh X.Y.Z [--apply|--tried]    without either it stops before the tag; --tried tags too, without the
 # builds and the tries, for packages already tried by hand. Needs docker, Wine, gamescope, the copy of the game in game/ and a
 # section "## X.Y.Z" in CHANGELOG.md. The build runs under the memory limit of its container.
+# COPIES: a folder with copies of the other versions of the game (*.3ds, at any depth), tried too with each package.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${1:?usage: tools/release.sh X.Y.Z [--apply|--tried]} mode=${2:-}
@@ -22,7 +23,10 @@ for system in linux windows; do
     echo "== $system"
     docker run --rm --memory 5g --cpus "${CPUS:-8}" -v "$PWD:/src" -w /src ubuntu:22.04 packaging/build.sh "$version" $system \
         > scratchpad/package.log 2>&1 || { grep -iE 'error|FAILED' scratchpad/package.log | head -20; exit 1; }
-    tools/tryout.sh "build-release/dist/layton-recomp-$version-$system-x86_64" "scratchpad/tryout-$system" game/CTR-P-AVSZ.3ds
+    while IFS= read -r copy; do
+        echo "-- $copy"
+        tools/tryout.sh "build-release/dist/layton-recomp-$version-$system-x86_64" "scratchpad/tryout-$system" "$copy" < /dev/null
+    done < <(echo game/CTR-P-AVSZ.3ds; [ -z "${COPIES:-}" ] || find "$COPIES" -name '*.3ds' | sort)
 done
 [ -n "$mode" ] || { echo "tried and good; --apply tags it"; exit 0; }
 run=$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId -q '.[0].databaseId')
