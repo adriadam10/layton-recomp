@@ -55,7 +55,7 @@ PINS = {
     ),
 }
 SOURCES = ["tools/prepare.py", "tools/versions.py", "tools/extract.py", "tools/ctrcrypto.py", "tools/shaders.py", "tools/census/l5.py"]
-SOURCES += ["tools/recomp/*.py", "games/*.txt", "games/*/*.txt", "runtime/cpu.h"]
+SOURCES += ["tools/game.profdata.xz", "tools/recomp/*.py", "games/*.txt", "games/*/*.txt", "runtime/cpu.h"]
 # what asks for its whole text in the package (packaging/THIRD_PARTY_NOTICES.txt), in third_party/recomp-menu
 LICENCES = {"recomp-menu.txt": "LICENSE", "imgui.txt": "third_party/imgui/LICENSE.txt", "Nunito.txt": "fonts/LICENSE-Nunito.txt"}
 # zig's parts for other systems, and Python's that nothing here imports

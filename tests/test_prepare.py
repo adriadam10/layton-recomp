@@ -1,7 +1,10 @@
 """tools/prepare.py refuses a copy that is not the game in words, before it writes anything: RecompLauncher shows them
 to the player. No game needed: the headers are made here."""
 
+import io
 import json
+import lzma
+import os
 import struct
 import subprocess
 import sys
@@ -98,6 +101,22 @@ class Put(unittest.TestCase):
             (Path(tmp) / "new").write_text("newer")
             prepare.put(new, out)
             self.assertEqual([p.name for p in Path(tmp).iterdir()], ["layton.dll"])
+
+
+class Profile(unittest.TestCase):
+    def test_one_the_compiler_cannot_read_is_not_used(self):
+        """gcc, a clang older than the package's, a damaged file: the game is made without it, and the log says so."""
+        sys.path.insert(0, str(ROOT / "tools"))
+        import prepare
+
+        with tempfile.TemporaryDirectory() as tmp:
+            trained, log = Path(tmp) / "game.profdata.xz", io.StringIO()
+            with unittest.mock.patch.object(prepare, "PROFILE", trained):
+                self.assertEqual(prepare.with_profile(["cc"], Path(tmp), dict(os.environ), log), ([], []))
+                for content in (b"not even xz", lzma.compress(b"not a profile")):
+                    trained.write_bytes(content)
+                    self.assertEqual(prepare.with_profile(["cc"], Path(tmp), dict(os.environ), log), ([], []))
+            self.assertEqual(log.getvalue().count("profile: not used"), 2)
 
 
 class Versions(unittest.TestCase):

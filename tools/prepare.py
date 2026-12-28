@@ -18,6 +18,7 @@ import contextlib
 import ctypes
 import hashlib
 import json
+import lzma
 import os
 import shutil
 import subprocess
@@ -36,6 +37,7 @@ FLAGS = ["-O2", "-w", "-ffp-contract=off", "-fno-strict-aliasing", "-std=gnu11",
 TARGET = "x86_64-windows-gnu" if WINDOWS else "x86_64-linux-gnu.2.31"  # (no newer glibc than the program asks for)
 # A Windows module names the program its symbols come from: this library, made with the program, does it
 IMPORTS = ROOT.parent / "liblayton-recomp.dll.a"
+PROFILE = ROOT / "tools/game.profdata.xz"  # how often each function of the game ran (tools/pgo.py)
 VERSION = ROOT.parent / "VERSION"  # the package's; the program compares it with the one in "ready"
 HIDDEN = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {}  # no console window for each step
 JOB_MIB = 700  # memory a compile job may take (measured: the peak of the largest file)
@@ -90,6 +92,8 @@ def sources_id() -> str:
         for p in sorted((ROOT / d).rglob("*")):
             if p.suffix in (".py", ".txt", ".h") and "test" not in p.name and p.name != "profile.txt":
                 h.update(str(p.relative_to(ROOT)).encode() + b"\0" + p.read_bytes())
+    if PROFILE.exists():
+        h.update(PROFILE.read_bytes())
     return h.hexdigest()
 
 
@@ -156,13 +160,38 @@ def put(new: Path, out: Path) -> None:
         new.replace(out)
 
 
+def with_profile(cc: list[str], folder: Path, env: dict, log) -> tuple[list, list]:
+    """The flags that compile and link the game with its trained profile: the paths that run are laid out straight and kept together.
+    Tried first on an empty file: gcc and a clang older than the profile's cannot read it, and the game is then made without."""
+    if not PROFILE.exists():
+        return [], []
+    try:
+        (folder / "game.profdata").write_bytes(lzma.decompress(PROFILE.read_bytes()))
+        why = ""
+    except (OSError, lzma.LZMAError) as e:
+        why = str(e)
+    use, empty = [f"-fprofile-instr-use={folder / 'game.profdata'}"], folder / "empty.h"
+    if not why:
+        empty.write_text("")
+        cmd = [*cc, *use, "-x", "c", "-c", str(empty), "-o", str(folder / "empty.out")]
+        why = subprocess.run(cmd, capture_output=True, text=True, env=env, **HIDDEN).stderr.strip()
+    print(f"profile: not used: {why[-300:]}" if why else "profile: used", file=log)
+    if why:
+        return [], []
+    if WINDOWS:  # (there clang names what runs only when each function has its section, and the linker sorts them by name)
+        return [*use, "-ffunction-sections"], []
+    (folder / "hot.ld").write_text("SECTIONS { .text.hot : { *(.text.hot .text.hot.*) } } INSERT BEFORE .text;\n")
+    return use, [f"-Wl,-T,{folder / 'hot.ld'}"]  # (zig refuses -z keep-text-section-prefix, which would do the same)
+
+
 def compile_code(cc: list[str], gen: Path, out: Path, log, env: dict) -> None:
+    use, hot = with_profile(cc, gen, env, log)
     files = sorted(gen.glob("*.c"), key=lambda p: -p.stat().st_size)  # the largest first, so none is left for the end
     total, done = sum(p.stat().st_size for p in files), 0
     include = ["-I", ROOT / "runtime", "-I", gen]
 
     def one(src: Path) -> tuple[Path, subprocess.CompletedProcess]:
-        cmd = [*cc, *FLAGS, *include, "-c", src, "-o", src.with_suffix(".o")]
+        cmd = [*cc, *FLAGS, *use, *include, "-c", src, "-o", src.with_suffix(".o")]
         return src, subprocess.run([str(c) for c in cmd], capture_output=True, text=True, env=env, **HIDDEN)
 
     with ThreadPoolExecutor(jobs()) as pool:
@@ -176,7 +205,7 @@ def compile_code(cc: list[str], gen: Path, out: Path, log, env: dict) -> None:
             done += src.stat().st_size
             say(0.3 + 0.68 * done / total, "Compiling the game's code")
     part = gen / out.name  # (on Windows a .lib is left next to it)
-    link = ["-shared", *(p.with_suffix(".o") for p in files), "-o", part]
+    link = ["-shared", *hot, *(p.with_suffix(".o") for p in files), "-o", part]
     link += [IMPORTS, "-s"] if WINDOWS else ["-Wl,-Bsymbolic", "-Wl,-z,undefs"]
     listing = gen / "link.rsp"  # (a backslash escapes in it)
     listing.write_text("\n".join(f'"{x.as_posix() if isinstance(x, Path) else x}"' for x in link))
