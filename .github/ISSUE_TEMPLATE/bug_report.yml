@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         The game is known to be good up to the first puzzle; past it, every report helps. Search the open and closed issues for the error text first.
-        Only the European release (`CTR-P-AVSZ`) dumped from your own console is supported; issues about obtaining the game are closed.
+        The European releases (`CTR-P-AVSZ`, `CTR-P-AVSP`) and the American one (`CTR-P-AVSE`), dumped from your own console, are supported; issues about obtaining the game are closed.
   - type: input
     id: summary
     attributes:
